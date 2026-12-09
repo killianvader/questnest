@@ -3,11 +3,11 @@
 const LANGS={es:{flag:'🇪🇸',name:'Spanish',native:'Español',tts:'es-ES',hi:'¡Hola!'},fr:{flag:'🇫🇷',name:'French',native:'Français',tts:'fr-FR',hi:'Bonjour !'}};
 /* [emoji, English, Spanish, French] */
 const TOP={
-greet:['👋','Hello & manners',[['👋','hello','hola','bonjour'],['🚪','goodbye','adiós','au revoir'],['🙏','please','por favor','s\'il vous plaît'],['😊','thank you','gracias','merci'],['🌙','good night','buenas noches','bonne nuit'],['✅','yes','sí','oui'],['❌','no','no','non'],['🏷️','my name is…','me llamo…','je m\'appelle…']]],
+greet:['👋','Hello & manners',[['👋','hello','hola','bonjour'],['🙋‍♂️','goodbye','adiós','au revoir'],['🙏','please','por favor','s\'il vous plaît'],['💐','thank you','gracias','merci'],['🌙','good night','buenas noches','bonne nuit'],['✅','yes','sí','oui'],['❌','no','no','non'],['📛','my name is…','me llamo…','je m\'appelle…']]],
 num:['🔢','Numbers 1–10',[['1️⃣','one','uno','un'],['2️⃣','two','dos','deux'],['3️⃣','three','tres','trois'],['4️⃣','four','cuatro','quatre'],['5️⃣','five','cinco','cinq'],['6️⃣','six','seis','six'],['7️⃣','seven','siete','sept'],['8️⃣','eight','ocho','huit'],['9️⃣','nine','nueve','neuf'],['🔟','ten','diez','dix']]],
 col:['🎨','Colours',[['🔴','red','rojo','rouge'],['🔵','blue','azul','bleu'],['🟢','green','verde','vert'],['🟡','yellow','amarillo','jaune'],['🟠','orange','naranja','orange'],['🟣','purple','morado','violet'],['⚫','black','negro','noir'],['⚪','white','blanco','blanc'],['🟤','brown','marrón','marron'],['🌸','pink','rosa','rose']]],
 ani:['🐾','Animals',[['🐶','dog','el perro','le chien'],['🐱','cat','el gato','le chat'],['🐦','bird','el pájaro','l\'oiseau'],['🐟','fish','el pez','le poisson'],['🐴','horse','el caballo','le cheval'],['🐮','cow','la vaca','la vache'],['🐷','pig','el cerdo','le cochon'],['🐭','mouse','el ratón','la souris'],['🐰','rabbit','el conejo','le lapin'],['🦁','lion','el león','le lion']]],
-fam:['👨‍👩‍👧','Family',[['👩','mum','la mamá','la maman'],['👨','dad','el papá','le papa'],['👦','brother','el hermano','le frère'],['👧','sister','la hermana','la sœur'],['👵','grandma','la abuela','la grand-mère'],['👴','grandpa','el abuelo','le grand-père'],['👶','baby','el bebé','le bébé'],['🏠','family','la familia','la famille']]],
+fam:['👨‍👩‍👧','Family',[['👩‍👧','mum','la mamá','la maman'],['👨‍👦','dad','el papá','le papa'],['👦','brother','el hermano','le frère'],['👧','sister','la hermana','la sœur'],['👵','grandma','la abuela','la grand-mère'],['👴','grandpa','el abuelo','le grand-père'],['👶','baby','el bebé','le bébé'],['👨‍👩‍👧‍👦','family','la familia','la famille']]],
 food:['🍎','Food',[['🍎','apple','la manzana','la pomme'],['🍞','bread','el pan','le pain'],['💧','water','el agua','l\'eau'],['🥛','milk','la leche','le lait'],['🧀','cheese','el queso','le fromage'],['🍌','banana','el plátano','la banane'],['🥚','egg','el huevo','l\'œuf'],['🎂','cake','el pastel','le gâteau'],['🍚','rice','el arroz','le riz'],['🍗','chicken','el pollo','le poulet']]]};
 let ctx,root,L,lang;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,7 +45,7 @@ function play(tk){const W=TOP[tk][2],c=col(),young=ctx.grade<=1,N=8;let n=0,righ
   root.innerHTML=`<div class="top"><button class="btn ghost" id="lb">✕</button><span class="sp"></span><span class="pill">${n+1} / ${N} · ⭐ ${right}</span></div>
   <h2 style="text-align:center">${esc(prompt)}</h2>
   ${kind==='seeword'?`<div style="font-size:100px;text-align:center">${w[0]}</div>`:`<div class="row"><button class="btn" id="lh">🔊 Hear it again</button></div>`}
-  <div class="opts ${kind==='seeword'?'':'pics'}">${opts.map((o,i)=>`<button class="opt" data-o="${i}">${kind==='seeword'?esc(o[c]):o[0]}</button>`).join('')}</div><p class="gr" id="lf" style="text-align:center"></p>`;
+  <div class="opts ${kind==='seeword'?'':'pics'}">${opts.map((o,i)=>`<button class="opt" data-o="${i}">${kind==='seeword'?esc(o[c]):`${o[0]}<small class="lbl">${esc(o[1])}</small>`}</button>`).join('')}</div><p class="gr" id="lf" style="text-align:center"></p>`;
   if(kind!=='seeword')speak(w[c]);const q=s=>root.querySelector(s);q('#lb').onclick=home;if(q('#lh'))q('#lh').onclick=()=>speak(w[c]);
   let first=true;
   root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.o];if(o===w){b.classList.add('right');if(first)right++;ctx.sfx('win');speak(w[c]);q('#lf').textContent=`✅ ${w[0]} ${w[c]} = ${w[1]}`;root.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);n++;setTimeout(next,1400)}

@@ -66,13 +66,13 @@ function payday(){let s=500,sp=400,gv=100;const bd=P._bday;
  draw()}
 /* ---- a money decision each week ---- */
 function weekEvent(){const ev=pick(EVENTS),good=ev.o[0],opts=shuffle([[good[0],1],[ev.o2[0],0]]);
- root.innerHTML=`<div class="top"><span class="sp"></span><span class="pill">Week ${P.week}</span></div><h2>🤔 Money moment</h2>
+ root.innerHTML=`<div class="top"><button class="btn ghost" id="pb">← Back</button><span class="sp"></span><span class="pill">Week ${P.week}</span></div><h2>🤔 Money moment</h2>
  <div class="card prog"><p class="gr" style="font-size:20px">${esc(ev.t)}</p><p class="gr"><b>${esc(ev.q)}</b></p><div class="tl">${opts.map((o,i)=>`<button class="tog" data-o="${o[1]}">${esc(o[0])}</button>`).join('')}</div><p class="gr" id="pfb"></p></div>
  <div class="row"><button class="btn" id="pn" style="display:none">Next ▶</button></div>`;
- ctx.say(ev.t+' '+ev.q);
+ ctx.say(ev.t+' '+ev.q);root.querySelector('#pb').onclick=endWeek;
  root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{root.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);const ok=b.dataset.o==='1';let msg=ok?good[2]:ev.o2[2];
   if(ok){const amt=good[3]||0,jarK=good[4];if(jarK==='spend'){if(amt<0&&P.spend<-amt){if(P.save>=-amt){P.save+=amt;msg+=' (Your Spend jar was short, so you used savings. That is why saving matters!)'}else msg+=' (You did not have enough money yet. Saving helps for times like this!)'}else P.spend+=amt;if(amt>0)P.earned+=amt}if(jarK==='give'){if(P.give>=-amt){P.give+=amt;P.given+=-amt}else msg+=' (Your Give jar is empty. Put a little in next payday!)'}if(jarK==='bday')P._bday=true;P.log.push(`Week ${P.week}: ${ev.t.replace(/^\S+\s/,'').slice(0,60)} → good choice.`)}
-  b.classList.add(ok?'on':'');ctx.sfx(ok?'win':'no');root.querySelector('#pfb').textContent=(ok?'✅ ':'💡 ')+msg;ctx.say(msg);save();const n=root.querySelector('#pn');n.style.display='';n.onclick=endWeek})}
+  b.classList.add(ok?'on':'pm-no');root.querySelectorAll('[data-o]').forEach(x=>{if(x.dataset.o==='1')x.classList.add('on')});ctx.sfx(ok?'win':'no');root.querySelector('#pfb').textContent=(ok?'✅ ':'💡 ')+msg;ctx.say(msg);save();const n=root.querySelector('#pn');n.style.display='';n.onclick=endWeek;try{n.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}})}
 function endWeek(){let lines=[];
  if(P.week%4===0&&P.save>0){const i=Math.max(10,Math.round(P.save*0.1));P.save+=i;P.interest+=i;lines.push(`🏦 The bank paid you ${$$(i)} interest (10% of your savings) for keeping it saved for 4 weeks!`)}
  if(P.stand){const w=pick([['☀️ Sunny',800],['☀️ Sunny',800],['⛅ Cloudy',300],['🌧️ Rainy',-100]]);P.save+=w[1];if(w[1]>0)P.earned+=w[1];lines.push(`🍋 Lemonade stand: ${w[0]} week → ${w[1]>=0?'+':'−'}${$$(Math.abs(w[1]))}${w[1]<0?' (you still paid for lemons and cups)':''}.`)}

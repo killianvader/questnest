@@ -13,7 +13,17 @@ function speakable(t){return String(t)
  .replace(/(\d+)\/(\d+)/g,(m,a,b)=>DEN[b]?a+' '+(DEN[b]==='half'&&a!=='1'?'halves':DEN[b]+(a==='1'?'':'s')):a+' over '+b)
  .replace(/×/g,' times ').replace(/÷/g,' divided by ').replace(/[−–]/g,' minus ').replace(/\+/g,' plus ').replace(/=/g,' equals ')
  .replace(/\?\s*$/,'?').replace(/\s+/g,' ')}
-function say(t){t=speakable(t);try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.85;u.lang='en-US';speechSynthesis.speak(u)}catch(e){}}
+/* voice: per-device settings, sentence queue (fixes cut-off / last-sentence-only playback) */
+const VKEY='qn.voice';let VP={name:'',rate:.9,readQ:true};try{Object.assign(VP,JSON.parse(localStorage.getItem(VKEY))||{})}catch(e){}
+const saveVP=()=>{try{localStorage.setItem(VKEY,JSON.stringify(VP))}catch(e){}};
+let VLIST=[];const loadV=()=>{try{VLIST=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang))}catch(e){}};loadV();try{speechSynthesis.addEventListener('voiceschanged',loadV)}catch(e){}
+const pickV=()=>{if(!VLIST.length)loadV();return VLIST.find(v=>v.name===VP.name)||VLIST.find(v=>v.lang==='en-US'&&v.localService)||VLIST.find(v=>v.lang==='en-US')||null};
+let SAYN=0;
+function say(t,opt){t=speakable(t).trim();if(!t)return;opt=opt||{};try{const n=++SAYN;speechSynthesis.cancel();
+ const parts=(t.match(/[^.!?]+[.!?]*["”')]*\s*/g)||[t]).map(x=>x.trim()).filter(Boolean),chunks=[];
+ for(const x of parts){const l=chunks[chunks.length-1];if(l&&l.length+x.length<120)chunks[chunks.length-1]=l+' '+x;else chunks.push(x)}
+ const v=pickV();let i=0;const next=()=>{if(n!==SAYN||i>=chunks.length)return;const u=new SpeechSynthesisUtterance(chunks[i++]);u.rate=(opt.rate||VP.rate||.9);u.lang=v?v.lang:'en-US';if(v)u.voice=v;u.onend=()=>setTimeout(next,60);u.onerror=e=>{if(e&&e.error!=='interrupted'&&e.error!=='canceled')setTimeout(next,60)};speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}};
+ setTimeout(next,40)}catch(e){}}
 const PRAISE=['Great job!','Awesome!','You got it!','Super star!','Brilliant!','Way to go!','Nailed it!'];
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -365,19 +375,32 @@ function pendingRequests(){const t=today(),out=[];
  const h=holToday();if(h&&(S.holReq||{})[t]&&!holOpen())out.push({type:'hol',id:'hol',icon:'🎉',title:`${S.holReq[t]} asked for holiday screen time`,sub:`Today is ${h.n}. Yes opens games and TV from now until ${fmtHM(gz().holClose||gz().satClose)}.`});
  for(const k of ['g4','g1']){const n=S.kids[k].name;
   if(S.sickReq[k]&&S.sickReq[k].date===t&&!excusedOn(k,t))out.push({type:'sick',id:'sick'+k,k,icon:'🤒',title:`${n} says they're not feeling well`,sub:'Yes marks today as a sick day, so chores and targets don\'t count against them.'});
-  const tr=(S.timeReq||{})[k];if(tr&&tr.date===t&&!tr.ans)out.push({type:'time',id:'time'+k,k,icon:'⏱️',title:`${n} asked for ${gz().extra} more minutes of game time`,sub:'Their game time for today is used up. Yes adds the minutes for free (no stars).'})}
+  const tr=(S.timeReq||{})[k];if(tr&&tr.date===t&&!tr.ans)out.push({type:'time',id:'time'+k,k,icon:'⏱️',title:`${n} asked for ${gz().extra} more minutes of game time`,sub:'Their game time for today is used up. Yes adds the minutes for free (no stars).'})
+  ;(S.wish[k]||[]).forEach(w=>{if(w&&w.st==='wait')out.push({type:'wish',id:'wish'+k+w.id,k,wid:w.id,icon:'🎄',title:`${n} wants to add “${w.name}” to their Christmas list`,sub:'Yes keeps it on the list. No takes it off.'})})}
  return out}
 function answerReq(r,yes,who){const t=today();who=who||WHO||'A grown-up';
  if(r.type==='hol'){logChange('all',`${yes?'Said yes':'Said no'} to holiday screen time (asked by ${S.holReq[t]})`);if(yes){S.holOk=S.holOk||{};S.holOk[t]={by:who,at:Date.now()}}else{S.holNo=S.holNo||{};S.holNo[t]=who}if(S.holReq)delete S.holReq[t]}
  if(r.type==='sick'){if(yes)markExcused(r.k,t,'sick','Said they felt unwell','child');else logChange(r.k,'Said no to a sick-day request');delete S.sickReq[r.k]}
  if(r.type==='time'){S.timeReq[r.k].ans=yes?'yes':'no';S.timeReq[r.k].by=who;if(!yes)logChange(r.k,'Said no to extra game time');if(yes){const D=(S.days[t]=S.days[t]||{});const G=gameRec(r.k);G.gift=(G.gift||0)+gz().extra;logChange(r.k,`Said yes: gave ${gz().extra} extra minutes of game time`)}}
+ if(r.type==='wish'){const L=S.wish[r.k]||[],i=L.findIndex(w=>w.id===r.wid);if(i>=0){const nm=L[i].name;if(yes){delete L[i].st;L[i].ok=who;logChange(r.k,`Approved Christmas list item: ${nm}`)}else{L.splice(i,1);logChange(r.k,`Said no to Christmas list item: ${nm}`)}}}
  save()}
-function reqBanner(){const n=pendingRequests().length,u=unreadFor('p'),a=unseenForAnyone();if(!n&&!u&&!a)return'';
+/* heads-up: quests a child is skipping or finding hard (last 14 days) */
+function avoidInsights(){const out=[],now=new Date();S.avoidSeen=S.avoidSeen||{};
+ for(const k of['g4','g1']){const subs=SUBJ[k].filter(x=>x[0]!=='facts');const A={},F={};let active=0;
+  for(let i=0;i<14;i++){const D=dayRec(ymd(addDays(now,-i)),k);if(!D||!D.q)continue;let any=0;for(const id in D.q){A[id]=(A[id]||0)+D.q[id];F[id]=(F[id]||0)+((D.f||{})[id]||0);any+=D.q[id]}if(any)active++}
+  if(active<5)continue;const n=S.kids[k].name;
+  const skip=subs.filter(([id])=>!A[id]).map(x=>x[1]);
+  const hard=subs.filter(([id])=>(A[id]||0)>=10&&F[id]/A[id]<.6).map(([id,nm])=>`${nm} (${Math.round(F[id]/A[id]*100)}%)`);
+  const key=k+':'+skip.join(',')+'|'+hard.join(',');if(!skip.length&&!hard.length)continue;const seen=S.avoidSeen[key];if(seen&&(now-new Date(seen))/864e5<7)continue;
+  out.push({k,key,icon:'👀',title:`Heads-up about ${n}`,lines:[skip.length?`Hasn't tried in 2 weeks: ${skip.join(', ')}.`:'',hard.length?`Finding hard (first-try score): ${hard.join(', ')}.`:''].filter(Boolean)})}
+ return out}
+function reqBanner(){const n=pendingRequests().length+avoidInsights().length,u=unreadFor('p'),a=unseenForAnyone();if(!n&&!u&&!a)return'';
  return`<button class="card reqban" id="reqban"><span style="flex:1">${n?`🔔 <b>${n} request${n>1?'s':''}</b> waiting for a grown-up`:''}${n&&u?' · ':''}${u?`💬 <b>${u} new message${u>1?'s':''}</b>`:''}${(n||u)&&a?' · ':''}${a?`📝 <b>${a} new grown-up action${a>1?'s':''}</b>`:''}</span><span class="zgo">Open ▶</span></button>`}
 function requestsTab(){const L=pendingRequests();
  return`<div class="card prog"><h3>🔔 Waiting for a yes or no</h3>${L.length?L.map(r=>`<div class="rq"><div class="rqi">${r.icon}</div><div style="flex:1"><b>${esc(r.title)}</b><p class="note" style="margin:2px 0 8px">${esc(r.sub)}</p><div class="row" style="justify-content:flex-start;margin:0"><button class="btn" data-ry="${r.id}">✅ Yes</button><button class="btn ghost" data-rn="${r.id}">No</button></div></div></div>`).join(''):'<p class="note">Nothing waiting right now. Requests from the kids show up here on every device.</p>'}
- <p class="note" style="margin-top:10px">Phone notifications for requests will come with the website / App Store version.</p></div>`}
-function bindRequests(){const L=pendingRequests();document.querySelectorAll('[data-ry],[data-rn]').forEach(b=>b.onclick=()=>{const id=b.dataset.ry||b.dataset.rn,r=L.find(x=>x.id===id);if(!r)return;answerReq(r,!!b.dataset.ry);parent()})}
+ <p class="note" style="margin-top:10px">Phone notifications for requests will come with the App Store version.</p></div>
+ ${avoidInsights().map(a=>`<div class="card prog"><h3>${a.icon} ${esc(a.title)}</h3>${a.lines.map(l=>`<p class="gr" style="margin:4px 0">${esc(l)}</p>`).join('')}<p class="note">Try asking about it, or sit with them for one round. It counts toward their quest for the day.</p><button class="btn ghost" data-avs="${esc(a.key)}">Got it — hide for a week</button></div>`).join('')}`}
+function bindRequests(){const L=pendingRequests();document.querySelectorAll('[data-avs]').forEach(b=>b.onclick=()=>{S.avoidSeen=S.avoidSeen||{};S.avoidSeen[b.dataset.avs]=new Date().toISOString();save();parent()});document.querySelectorAll('[data-ry],[data-rn]').forEach(b=>b.onclick=()=>{const id=b.dataset.ry||b.dataset.rn,r=L.find(x=>x.id===id);if(!r)return;answerReq(r,!!b.dataset.ry);parent()})}
 /* family chat */
 const QUICK_KID=['Done my homework! 📚','I finished my chores ✅','Can I play outside? ⚽','I\'m hungry 🍎','I love you ❤️','Can you help me? 🙋','Goodnight 🌙'];
 const QUICK_PAR=['Great job! 🌟','Dinner in 10 minutes 🍽️','Time for bath 🛁','Homework first, please 📚','I\'m proud of you ❤️','On my way home 🚗','Bedtime soon 🌙'];
@@ -499,7 +522,7 @@ function calView(me,isParent,back){VIEW=()=>calView(me,isParent,back);const t=to
  const [Y,Mo]=CAL.m.split('-').map(Number),first=new Date(Y,Mo-1,1,12),days=new Date(Y,Mo,0).getDate(),lead=first.getDay(),M=members();
  const cells=[];for(let i=0;i<lead;i++)cells.push('<div></div>');
  for(let d=1;d<=days;d++){const ds=`${CAL.m}-${String(d).padStart(2,'0')}`,E=evOn(ds,CAL.f),h=publicHoliday(ds),w=worldDay(ds);
-  cells.push(`<button class="cd ${ds===t?'td':''} ${ds===CAL.sel?'sel':''}" data-cd="${ds}"><b>${d}</b><span class="dots">${h?'<span class="dt" style="--c:#f59e0b"></span>':''}${E.slice(0,4).map(e=>`<span class="dt" style="--c:${memOf((e.who||['fam'])[0]).col}"></span>`).join('')}</span>${w&&!E.length&&!h?'<span class="wd">'+w.e+'</span>':''}</button>`)}
+  cells.push(`<button class="cd ${ds===t?'td':''} ${ds===CAL.sel?'sel':''}" data-cd="${ds}"><b>${d}</b><span class="cei">${h?'<span class="ei">🎉</span>':''}${E.slice(0,h?1:2).map(e=>`<span class="ei" style="--c:${memOf((e.who||['fam'])[0]).col}">${e.e||'📅'}</span>`).join('')}${E.length>(h?1:2)?`<small class="em">+${E.length-(h?1:2)}</small>`:''}</span>${w&&!E.length&&!h?'<span class="wd">'+w.e+'</span>':''}</button>`)}
  const sel=CAL.sel,E=evOn(sel,CAL.f),h=publicHoliday(sel),w=worldDay(sel);
  const canEdit=e=>isParent?(e.by===WHO||isAdmin()):e.by===S.kids[me].name;
  $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Back</button><span class="sp"></span><button class="btn" id="evadd">＋ Add event</button></div>
@@ -643,7 +666,7 @@ function showQ(){const q=R.qs[R.i];R.tries=0;R.locked=false;
  <button class="speak" id="spk">🔊 Hear it</button>
  <div class="vis">${q.type==='trace'?'':(q.visual||'')}</div>${body}<div class="fb" id="fb"></div><div id="nx"></div></div>`;
  $('#quit').onclick=()=>kidScreen(kid);$('#spk').onclick=()=>say(q.sayQ||q.say);
- if(kid==='g1'||q.type==='type')say(q.sayQ||q.say);
+ if(VP.readQ!==false||kid==='g1'||q.type==='type')say(q.sayQ||q.say);
  if(q.type==='mc')document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>check(b.dataset.v,b));
  if(q.type==='tiles'){let built=[];const upd=()=>{document.querySelectorAll('.slot').forEach((s,i)=>s.textContent=built[i]?q.tiles[built[i]]:'');document.querySelectorAll('.lt').forEach(b=>b.disabled=built.includes(b.dataset.i)||R.locked)};
   document.querySelectorAll('.lt').forEach(b=>b.onclick=()=>{if(R.locked)return;built.push(b.dataset.i);say(q.tiles[b.dataset.i]);upd();if(built.length===q.answer.length){const w=built.map(i=>q.tiles[i]).join('');const ok=check(w);if(!ok){setTimeout(()=>{built=[];upd()},700)}}});
@@ -652,14 +675,14 @@ function showQ(){const q=R.qs[R.i];R.tries=0;R.locked=false;
  if(q.type==='trace')setupTrace(q)}
 function check(v,btn){const q=R.qs[R.i];if(R.locked)return;const ok=v.toLowerCase()===String(q.answer).toLowerCase();const fb=$('#fb');R.tries++;
  if(R.tries===1){if(ok){const D=day(kid);D.f=D.f||{};D.f[R.id]=(D.f[R.id]||0)+1;if(q._key)removeMissed(kid,q._key)}else if(R.id!=='retry')addMissed(kid,q)}
- if(ok){if(R.tries===1){R.stars++;burst(btn)}if(btn)btn.classList.add('right');const p=pick(PRAISE);fb.className='fb ok';fb.textContent=p+(q.explain&&kid==='g4'?' '+q.explain:'');say(p+(q.explain?' '+q.explain:''));finishQ(true);return true}
+ if(ok){if(R.tries===1){R.stars++;burst(btn)}if(btn)btn.classList.add('right');const p=pick(PRAISE);fb.className='fb ok';fb.textContent=p+(q.explain?' '+q.explain:'');say(p);finishQ(true);return true}
  if(btn){btn.classList.add('wrong');btn.disabled=true}
  if(R.tries<2){fb.className='fb no';fb.textContent='Not quite — try again!';say('Not quite. Try again!');return false}
- fb.className='fb no';fb.textContent='The answer is '+q.answer+'. '+(q.explain||'');say('The answer is '+q.answer+'. '+(q.explain||''));
+ fb.className='fb no';fb.textContent='The answer is '+q.answer+'. '+(q.explain||'');say('The answer is '+q.answer+'.');
  document.querySelectorAll('.opt').forEach(b=>{if(b.dataset.v===q.answer)b.classList.add('right')});finishQ(false);return false}
 function finishQ(right){R.locked=true;{const D=day(kid);D.q[R.id]=(D.q[R.id]||0)+1}const st=S.stats[kid][R.id]=S.stats[kid][R.id]||{right:0,tried:0};st.tried++;if(right)st.right++;save();
  document.querySelectorAll('.opt,.lt').forEach(b=>b.disabled=true);
- $('#nx').innerHTML=`<button class="btn next" id="go">${R.i+1<R.qs.length?'Next →':'Finish ★'}</button>`;$('#go').onclick=()=>{R.i++;R.i<R.qs.length?showQ():endRound()};$('#go').focus()}
+ $('#nx').innerHTML=`<button class="btn next" id="go">${R.i+1<R.qs.length?'Next →':'Finish ★'}</button>`;$('#go').onclick=()=>{stopAloud();R.i++;R.i<R.qs.length?showQ():endRound()};$('#go').focus()}
 function endRound(){const D=day(kid),n=R.qs.length;S.stars[kid]+=R.stars;D.stars=(D.stars||0)+R.stars;if(!D.done.includes('learn'))D.done.push('learn');
  const stk=streak(kid);S.best[kid]=Math.max(S.best[kid]||0,stk);
  let lvMsg='';if(ADAPT.includes(R.id)){const L=lvl(kid,R.id),nm=(SUBJ[kid].find(x=>x[0]===R.id)||[,''])[1];S.lvl[kid]=S.lvl[kid]||{};
@@ -802,7 +825,7 @@ function renderClock(rem){let c=$('#gclock');if(!c){c=document.createElement('di
  if(rem==null&&PLAY){const st=zoneState(PLAY.k);rem=Math.min(st.left==null?1e9:st.left,st.sessLeft==null?1e9:st.sessLeft,(cutMin()-nowMin())*60)}
  c.textContent=rem>=1e8?'🎮 Playing':`⏱️ ${mmss(rem)} left`;c.classList.toggle('low',rem<300)}
 function zoneScreen(k){stopPlay();VIEW=()=>zoneScreen(k);const st=zoneState(k),c=gz(),G=gameRec(k);
- const games=[['island','🧱','Quest Island','3D adventure',true],['town','🏘️','My Little Town','Build & run a town',true],['farm','🌱','The Farm','Grow and harvest',true],['comic','💬','Comic Maker','Make your own comics',true],['book','📚','Make a Book','Write your own book',true]];
+ const games=[['island','🧱','Quest Island','3D adventure',true],['town','🏘️','My Little Town','Build & run a town',true],['farm','🌱','The Farm','Grow and harvest',true],['comic','💬','Comic Maker','Make your own comics',true],['flip','📒','Flip Books','Draw it, flip it, watch it move',true],['book','📚','Make a Book','Write your own book',true]];
  const timeLine=st.open?(st.weekend?(c.wkCap?`${mmss(st.left)} left today · `:'')+`break after ${Math.ceil(st.sessLeft/60)} more min · closes at ${fmtCut()}`:`${mmss(st.left)} of game time left · closes at ${fmtCut()}`):'';
  $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Back</button><span class="sp"></span><span class="pill"><span class="star">★</span> ${wallet(k)}</span></div>
  <h2>🎮 Game Zone</h2>
@@ -810,12 +833,12 @@ function zoneScreen(k){stopPlay();VIEW=()=>zoneScreen(k);const st=zoneState(k),c
  ${st.out&&st.buy?`<div class="card prog"><h3>Want more time?</h3><p class="gr">+${c.extra} minutes for ★ ${c.cost} · ${c.maxExtra-G.bought} left to buy today</p><button class="btn" id="buyt" ${wallet(k)<c.cost?'disabled':''}>${wallet(k)<c.cost?`Need ${c.cost-wallet(k)} more stars`:`Buy ${c.extra} minutes`}</button></div>`:''}
  ${!st.open&&st.quests?`<div class="row"><button class="btn" id="toq">Go to my quests</button></div>`:''}
  ${st.out||(st.open===false&&/daily|all the game time/.test(st.why||''))?(()=>{const r=(S.timeReq||{})[k];const mine=r&&r.date===today();return`<div class="card prog"><h3>🙋 Ask a grown-up</h3>${!mine?`<button class="btn ghost" id="askt">Ask for ${c.extra} more minutes</button>`:r.ans==='yes'?`<p class="gr">✅ ${esc(r.by||'A grown-up')} said yes!</p>`:r.ans==='no'?`<p class="gr">${esc(r.by||'A grown-up')} said not today. Time to play outside! ⚽</p>`:'<p class="gr">⏳ Asked! Waiting for a grown-up.</p>'}</div>`})():''}
- <div class="grid" style="margin-top:14px">${games.map(([id,ic,t,sub,ready])=>`<button class="tile game ${ready&&st.open?'':'locked'}" data-g="${id}" style="background:${{island:'#a7d8ff',town:'#ffd59e',farm:'#c5ecb0',comic:'#ffc2d6',book:'#d9ccff'}[id]}"><span class="ic">${ic}</span>${ready?'':'<span class="chips"><span class="chip">Coming soon</span></span>'}<span class="t">${t}</span><span class="tb"><span class="m">${sub}</span></span></button>`).join('')}</div>
+ <div class="grid" style="margin-top:14px">${games.map(([id,ic,t,sub,ready])=>`<button class="tile game ${ready&&st.open?'':'locked'}" data-g="${id}" style="background:${{island:'#a7d8ff',town:'#ffd59e',farm:'#c5ecb0',comic:'#ffc2d6',flip:'#ffe3a6',book:'#d9ccff'}[id]}"><span class="ic">${ic}</span>${ready?'':'<span class="chips"><span class="chip">Coming soon</span></span>'}<span class="t">${t}</span><span class="tb"><span class="m">${sub}</span></span></button>`).join('')}</div>
  ${(S.avatars||{})[k]&&st.open?`<div class="row"><button class="btn ghost" id="avb">✏️ Change my explorer</button></div>`:''}
  <p class="note" style="text-align:center;margin-top:12px">${isWeekend()?`Free play until ${fmtCut()} today, with a ${c.wkBreak}-minute break every ${c.wkSession} minutes.`:`Today: ${c.weekday} minutes after all quests are done. Extra time: ★ ${c.cost} for ${c.extra} minutes (up to ${c.maxExtra} a day). Closes at ${fmtCut()}.`}<br>Mon–Thu: after quests, until ${fmtHM(c.cutoff)} · Fri: after quests, then free from ${fmtHM(c.friFree)} to ${fmtHM(c.friClose)} · Sat: until ${fmtHM(c.satClose)} · Sun: until ${fmtHM(c.sunClose)}</p>`;
  $('#back').onclick=()=>kidScreen(k);if($('#toq'))$('#toq').onclick=()=>kidScreen(k);
  if($('#buyt'))$('#buyt').onclick=()=>{const G2=gameRec(k);if(wallet(k)<c.cost||G2.bought>=c.maxExtra)return;S.spent[k]=(S.spent[k]||0)+c.cost;G2.bought++;logChange(k,`Bought ${c.extra} min of game time for ★ ${c.cost}`,S.kids[k].name);save();say(`${c.extra} more minutes. Have fun!`);zoneScreen(k)};
- document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const id=b.dataset.g;if(!zoneState(k).open){say('The Game Zone is closed right now.');return}id==='island'?launchIsland(k):id==='town'?launchTown(k):id==='farm'?launchTown(k,'farm.js','FarmGame','farm','The Farm'):id==='comic'?launchComic(k):storyWizard(k,'book')});
+ document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const id=b.dataset.g;if(!zoneState(k).open){say('The Game Zone is closed right now.');return}id==='island'?launchIsland(k):id==='town'?launchTown(k):id==='farm'?launchTown(k,'farm.js','FarmGame','farm','The Farm'):id==='comic'?launchComic(k):id==='flip'?launchFlip(k):storyWizard(k,'book')});
  if($('#avb'))$('#avb').onclick=()=>launchIsland(k,{edit:true});if($('#askt'))$('#askt').onclick=()=>askMoreTime(k)}
 function zoneCard(k){const st=zoneState(k);return`<button class="card zonecard ${st.open?'open':''}" id="zoneb"><span class="zi">🎮</span><span><b>Game Zone</b><br><span class="note">${st.open?(st.weekend?'Open until '+fmtCut():mmss(st.left)+' to play today'):esc(st.quests?(schoolDay()?'Opens when all quests are done':'Opens after your learning quest'):st.late?'Closed for today':st.brk?'On a break':'Closed')}</span></span><span class="zgo">${st.open?'Play ▶':'🔒'}</span></button>`}
 function gameSettingsCard(){const c=gz();const f=(id,l,v,t='number',ex='')=>`<label class="field"><span>${l}</span><input id="${id}" type="${t}" value="${esc(v)}" ${ex}></label>`;
@@ -947,8 +970,21 @@ Reply with ONLY this JSON: {"title":"...","pages":[{"emoji":"🌲","text":"..."}
  catch(e){const c=e&&e.code;if(c==='rate_limited'){W.busy=false;W.msg='Too many stories right now — try again in a minute.';if(SW)drawStoryReview();return}saveBook(templateStory(s,g,bed,s.pages),true)}}
 /* reader */
 let TTS=null;const ttsP=(async()=>{try{const C=await waitClaude();if(!C)return null;TTS=await C.use('tts');return TTS}catch(e){return null}})();
-async function readAloud(text,slow){try{const t=TTS||await ttsP;if(t){await t.speak(text,{voice:'airy',rate:slow?0.85:0.95});return}}catch(e){}say(text)}
-function stopAloud(){try{if(TTS)TTS.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+async function readAloud(text,slow){try{const t=TTS||await ttsP;if(t){await t.speak(text,{voice:'airy',rate:slow?0.85:0.95});return}}catch(e){}say(text,slow?{rate:.75}:null)}
+function stopAloud(){SAYN++;try{if(TTS)TTS.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+
+/* 🎙️ talk-to-type: a mic button beside text boxes (not spelling answers) */
+(function(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+ const SEL='#chatin,#wnew,#hname,#evt,#evn,#ctitle,.cm-in,#fbtitle';let live=null;
+ const add=inp=>{if(inp.dataset.micd)return;inp.dataset.micd=1;const b=document.createElement('button');b.type='button';b.className='micb';b.title='Talk to type';b.setAttribute('aria-label','Talk to type');b.textContent='🎙️';
+  b.onclick=e=>{e.preventDefault();if(live){try{live.stop()}catch(x){}return}
+   const r=new SR();r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;const base=inp.value?inp.value.replace(/\s*$/,' '):'';live=r;b.classList.add('on');b.textContent='🔴';
+   r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;const max=+inp.getAttribute('maxlength')||500;inp.value=(base+t).slice(0,max);inp.dispatchEvent(new Event('input',{bubbles:true}))};
+   const end=()=>{live=null;b.classList.remove('on');b.textContent='🎙️';try{inp.focus()}catch(x){}};r.onend=end;r.onerror=ev=>{end();if(ev&&(ev.error==='not-allowed'||ev.error==='service-not-allowed'))say('Please let QuestNest use the microphone.')};
+   try{stopAloud();r.start()}catch(x){end()}};
+  const pd=inp.parentElement&&getComputedStyle(inp.parentElement).display;if(pd&&/flex/.test(pd))inp.insertAdjacentElement('afterend',b);else{const w=document.createElement('span');w.className='micw';inp.replaceWith(w);w.append(inp,b)}};
+ const scan=()=>document.querySelectorAll(SEL).forEach(add);
+ new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan()})();
 function canReadShelf(k){return nowMin()<cutMin()}
 function readBook(id,p){VIEW=null;const b=S.books[id];if(!b){shelf(SHELFK);return}const k=b.k,n=b.pages.length;p=Math.max(0,Math.min(n,p||0));
  if(p===n){stopAloud();$('#app').innerHTML=`<div class="done card"><div style="font-size:64px;line-height:1">${esc(b.cover||'📖')}</div><h1 style="margin-top:8px">The End</h1>${b.lesson?`<p class="gr">💡 ${esc(b.lesson)}</p>`:''}<div class="row"><button class="btn ghost" id="again">Read again</button><button class="btn" id="tos">My Bookshelf</button></div></div>`;
@@ -1016,6 +1052,16 @@ async function launchPocket(k){try{await loadScript('pocket.js')}catch(e){say('P
   say:t=>say(t),sfx:t=>t==='win'?beep(1300,200):t==='ok'?beep(900,60):beep(220,160),right:()=>{},
   award:(id,title)=>{const D=day(k);const R=D.pocket=D.pocket||{stars:0,ids:[]};if(R.stars>=2||R.ids.includes(id))return false;R.stars++;R.ids.push(id);S.stars[k]+=1;D.stars=(D.stars||0)+1;logChange(k,'Pocket Money: '+title+' (+1 star)','App');save();checkBadges(k);return true},
   exit:()=>kidScreen(k)})}
+async function launchFlip(k){if(!zoneState(k).open){zoneScreen(k);return}
+ try{await loadScript('flipbook.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Flip Books couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>zoneScreen(k);return}
+ VIEW=null;S.flips=S.flips||{};const end=()=>{try{window.FlipBook.stop()}catch(e){}stopPlay();zoneScreen(k)};
+ window.FlipBook.start({k,grade:S.kids[k].grade,name:S.kids[k].name,
+  list:()=>Object.values(S.flips||{}).filter(b=>b&&b.k===k).sort((a,b)=>(b.created||0)-(a.created||0)),
+  save:b=>{S.flips=S.flips||{};S.flips[b.id]=b;save()},
+  remove:id=>{if(S.flips)delete S.flips[id];save()},
+  say:t=>say(t),sfx:t=>t==='ok'?beep(900,60):t==='win'?beep(1300,200):beep(220,160),
+  award:(id,title)=>{const D=day(k);const R=D.flip=D.flip||{stars:0,ids:[]};if(R.stars>=2||R.ids.includes(id))return false;R.stars++;R.ids.push(id);S.stars[k]+=1;D.stars=(D.stars||0)+1;logChange(k,title+' (+1 star)','App');save();checkBadges(k);return true},
+  started:()=>{if(!PLAY)startPlay(k,'flip',()=>end())},exit:()=>end()})}
 async function launchComic(k){if(!zoneState(k).open){zoneScreen(k);return}
  try{await loadScript('comic.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Comic Maker couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>zoneScreen(k);return}
  VIEW=null;S.comics=S.comics||{};const end=()=>{try{window.ComicMaker.stop()}catch(e){}stopPlay();zoneScreen(k)};
@@ -1237,12 +1283,12 @@ function overlay(html){const ov=document.createElement('div');ov.className='ov';
 function pickModal(k,type){const r=presult(k,type,0),cur=r.reward;const ov=overlay(`<h3>Choose your ${type==='week'?'weekly':'monthly'} reward</h3><p class="sub">You can change it until the ${type} ends.</p><div class="tl">${S.menus[k][type].map((m,i)=>`<button class="tog ${m===cur?'on':''}" data-i="${i}"><span class="ck">${m===cur?'✓':''}</span>${esc(m)}</button>`).join('')}</div><div class="row"><button class="btn ghost" id="pmx">Close</button></div>`);
  ov.querySelector('#pmx').onclick=()=>ov.remove();
  ov.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const m=S.menus[k][type][+b.dataset.i];S.pick[k][r.key]=m;save();ov.remove();say('You picked '+m+'!');kidScreen(k)})}
-function wishModal(k){const draw=()=>{ov.querySelector('.card').innerHTML=`<h3>🎄 My Christmas list</h3><p class="sub">Add things you'd love. A grown-up picks a bonus gift if you reach Gold this year.</p>
- ${S.wish[k].length?`<ul class="clist">${S.wish[k].map(w=>`<li><span class="ck" style="border-color:var(--gold)">★</span>${esc(w.name)}</li>`).join('')}</ul>`:'<p class="note">Nothing on the list yet.</p>'}
+function wishModal(k){const draw=()=>{ov.querySelector('.card').innerHTML=`<h3>🎄 My Christmas list</h3><p class="sub">Add things you'd love. A grown-up says yes or no to each one, and picks a bonus gift if you reach Gold this year.</p>
+ ${S.wish[k].length?`<ul class="clist">${S.wish[k].map(w=>`<li><span class="ck" style="border-color:var(--gold)">${w.st==='wait'?'⏳':'★'}</span>${esc(w.name)}${w.st==='wait'?' <small class="note">waiting for a grown-up</small>':''}</li>`).join('')}</ul>`:'<p class="note">Nothing on the list yet.</p>'}
  <form id="wadd" class="row" style="flex-wrap:nowrap"><input id="wnew" maxlength="50" placeholder="Something I'd love…" style="flex:1;font:inherit;font-size:16px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)"><button class="btn">Add</button></form>
  <div class="row"><button class="btn ghost" id="wx">Close</button></div>`;
  ov.querySelector('#wx').onclick=()=>ov.remove();
- ov.querySelector('#wadd').onsubmit=e=>{e.preventDefault();const v=ov.querySelector('#wnew').value.trim();if(v&&S.wish[k].length<40){S.wish[k].push({name:v.slice(0,50),by:'child',date:today()});save();say('Added '+v);draw()}}};
+ ov.querySelector('#wadd').onsubmit=e=>{e.preventDefault();const v=ov.querySelector('#wnew').value.trim();if(v&&S.wish[k].length<40){S.wish[k].push({id:'w'+Date.now().toString(36),name:v.slice(0,50),by:'child',date:today(),st:'wait'});logChange(k,'Asked to add to Christmas list: '+v.slice(0,50),'App');save();say('I asked a grown-up to approve '+v);draw()}}};
  const ov=overlay('');draw()}
 /* learning stats for a date range */
 function qstats(k,from,to){const subs=SUBJ[k].filter(x=>x[0]!=='facts'),A={},F={};let q=0,f=0,stars=0,days=0;
@@ -1463,12 +1509,13 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
  if($('#sf'))$('#sf').onsubmit=e=>{e.preventDefault();const items=$('#shopt').value.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,20).map((l,i)=>{const m=l.match(/^(.*?)[,\s]+(\d+)\s*$/);const name=(m?m[1]:l).trim().slice(0,40),cost=m?Math.max(1,+m[2]):20;return{id:(S.shop[k].find(x=>x.name===name)||{}).id||'s'+Date.now().toString(36)+i,name,cost}}).filter(x=>x.name);S.shop[k]=items;save();parent();$('#sfm')&&($('#sfm').textContent='Saved ✓')};
  if($('#slf')){$('#slf').onsubmit=e=>{e.preventDefault();S.spellList[k]=[...new Set($('#sl').value.split(/[\n,]+/).map(w=>w.trim().replace(/[^A-Za-z'-]/g,'')).filter(w=>w.length>1&&w.length<=20))].slice(0,30);save();parent();$('#slm').textContent=S.spellList[k].length?`Saved ${S.spellList[k].length} words ✓`:'List is empty'};
   $('#slc').onclick=()=>{S.spellList[k]=[];save();parent();$('#slm').textContent='List cleared — back to the built-in words.'}}
+ P('[data-lvall]').forEach(b=>b.onclick=()=>{const v=+b.dataset.lvall;S.lvl[k]=S.lvl[k]||{};ADAPT.forEach(id=>{if(SUBJ[k].some(x=>x[0]===id))S.lvl[k][id]=v});logChange(k,'Set all learning levels to Level '+v);save();parent()});
  P('[data-lv]').forEach(b=>b.onclick=()=>{const [id,v]=b.dataset.lv.split(':');S.lvl[k]=S.lvl[k]||{};S.lvl[k][id]=+v;save();parent()});
  if($('#mclr'))$('#mclr').onclick=()=>{S.missed[k]=[];save();parent()};
  if(PC.tab==='chores')bindChoreEditor(k);
  if(PC.tab==='school')bindSchool(k);
  if($('#nf'))$('#nf').onsubmit=e=>{e.preventDefault();for(const x of['g4','g1']){const v=$('#n_'+x).value.trim();if(v)S.kids[x].name=v}save();$('#rm').textContent='Names saved.'};
- if(isAdmin()&&$('#gzm')){bindGameSettings();bindHolidaySettings()}bindBackup();bindAccount();
+ if(isAdmin()&&$('#gzm')){bindGameSettings();bindHolidaySettings()}bindBackup();bindAccount();bindVoice();
  if($('#pns'))$('#pns').onclick=()=>{const names=S.parents.map((p,i)=>($('#pn_'+i).value.trim()||p.name).slice(0,16));if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){$('#pm').textContent='Each grown-up needs a different name.';return}S.parents.forEach((p,i)=>{const v=names[i];if(v!==p.name){logChange('all',`Renamed grown-up ${p.name} → ${v}`);if(S.seenLog&&S.seenLog[p.name]){S.seenLog[v]=S.seenLog[p.name]}if(WHO===p.name)WHO=v;p.name=v}});save();parent();$('#pm').textContent='Names saved ✓'};
  P('[data-role]').forEach(b=>b.onclick=()=>{const i=+b.dataset.role,p=S.parents[i];if(p.role==='admin'&&adminCount()<=1){$('#pm').textContent='There must always be at least one admin.';return}p.role=p.role==='admin'?'parent':'admin';logChange('all',`${p.name} is now ${p.role==='admin'?'an admin':'a parent (not admin)'}`);save();parent()});
  P('[data-pp]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pp;askPin('',()=>{logChange('all',`Changed PIN for ${S.parents[i].name}`);save();parent();$('#pm').textContent=`New PIN saved for ${S.parents[i].name}.`},{create:i,title:`New PIN for ${S.parents[i].name}`})});
@@ -1479,7 +1526,7 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
   for(const x of['g4','g1']){S.stars[x]=0;S.stats[x]={};S.spent[x]=0;S.extra[x]=0;S.claims[x]=[];S.given[x]={};S.badges[x]={};S.missed[x]=[];S.best[x]=0;S.lvl[x]={};S.pick[x]={};S.goldPick[x]={};S.locked[x]={};delete S.sickReq[x]}
   S.days={};S.choreLog={};S.excused={};S.penalties={};S.checkedBy={};S.school={};S.start=null;logChange('all','Erased all progress');save();parent();$('#rm').textContent='All progress erased.'}}}
 /* ---------- sync between devices (shared family data) ---------- */
-const DATEMAPS=['days','choreLog','penalties','excused','checkedBy'],ENTRYMAPS=['school','books','comics','msgs','log','events'];
+const DATEMAPS=['days','choreLog','penalties','excused','checkedBy'],ENTRYMAPS=['school','books','comics','msgs','log','events','flips'];
 const waitClaude=()=>new Promise(res=>{let n=0;const t=()=>{if(window.claude&&typeof window.claude.use==='function')return res(window.claude);if(++n>100)return res(null);setTimeout(t,100)};t()});
 const DEV=(()=>{try{let d=localStorage.getItem('aqDev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('aqDev',d)}return d}catch(e){return'x'+Math.random().toString(36).slice(2,8)}})();
 const SY={db:null,last:{},busy:false,dirty:false,ready:false,state:'connecting',t:null,pending:false,buf:[]};
@@ -1624,11 +1671,23 @@ function bindSchool(k){const P=sel=>document.querySelectorAll(sel);
 function learningTab(k){const names=Object.fromEntries(SUBJ[k]),st=S.stats[k],sl=S.spellList[k]||[],qn=k==='g1'?'Spell It':'Spelling Bee';
  return`<div class="card prog"><h3>This week's spelling words</h3><p class="note">Type the list the teacher sends home, one word per line. ${qn} will use only these words until you clear the list.</p>
  <form id="slf"><textarea id="sl" rows="6" style="width:100%" autocapitalize="off" spellcheck="false">${esc(sl.join('\n'))}</textarea><div class="row" style="justify-content:flex-start"><button class="btn">Save list</button><button type="button" class="btn ghost" id="slc">Clear list</button></div><p class="note" id="slm"></p></form></div>
- <div class="card prog"><h3>Math levels</h3><p class="note">Levels change by themselves: 9 or 10 right on the first try moves up a level, 5 or fewer moves down. You can also set them here.</p>
+ <div class="card prog"><h3>Learning levels</h3><p class="note"><b>Starting partway through the school year?</b> Pick where your child is now. Level 1 is start-of-year work, Level 2 is mid-year, Level 3 is end-of-year.</p>
+ <div class="seg sm" style="margin:6px 0 12px">${[[1,'Start of year'],[2,'Mid-year'],[3,'End of year']].map(([v,n])=>`<button data-lvall="${v}">${n}</button>`).join('')}</div>
+ <p class="note">After that, levels adjust by themselves: 9 or 10 right on the first try moves up, 5 or fewer moves down. You can also set each one here.</p>
  ${SUBJ[k].filter(s=>ADAPT.includes(s[0])).map(([id,n])=>`<div class="lvrow"><b>${n}</b><div class="seg sm">${[1,2,3].map(v=>`<button data-lv="${id}:${v}" class="${lvl(k,id)===v?'on':''}">Level ${v}</button>`).join('')}</div></div>`).join('')}</div>
  <div class="card prog"><h3>Try Again list</h3><p class="note">${missedList(k).length} questions missed in the last 7 days. They show up as the 💪 Try Again quest until answered right.</p><button class="btn ghost" id="mclr">Clear the list</button></div>
  <div class="card prog"><h3>All-time quest scores</h3><table><thead><tr><th>Quest</th><th class="n">Right / tried</th><th class="n">Score</th></tr></thead><tbody>${SUBJ[k].filter(x=>x[0]!=='facts').map(([id])=>{const x=st[id]||{right:0,tried:0};return`<tr><td>${names[id]}</td><td class="n">${x.right} / ${x.tried}</td><td class="n">${x.tried?Math.round(x.right/x.tried*100)+'%':'—'}</td></tr>`}).join('')}</tbody></table></div>`}
-function settingsTab(){ensureRoles();if(!isAdmin())return accountCard()+adminOnly('change settings, grown-ups, screen-time rules, holidays or restore backups')+backupCard().replace(/<h3 style="margin-top:14px">Restore[\s\S]*?<p class="note" id="bkrmsg"><\/p>/,'');return accountCard()+backupCard()+gameSettingsCard()+holidaySettingsCard()+`<div class="card prog"><h3>Sync between devices</h3><p class="gr">Status: <b>${syncLabel()}</b></p><p class="note">Everything — chores, penalties, rewards, progress and school practice — is shared between every device signed in to your family. To add your partner, use “Invite another parent” in the Account section above.</p></div>
+function voiceCard(){loadV();const cur=pickV();
+ return`<div class="card prog" id="vcard"><h3>🔊 Voice (this device)</h3><p class="note">Pick the voice that reads questions, stories and messages. Voices come from this phone, tablet or computer, so each device has its own list.</p>
+ ${VLIST.length?`<select id="vsel" style="width:100%;min-height:48px;font-size:16px;border-radius:12px;padding:6px">${VLIST.map(v=>`<option value="${esc(v.name)}" ${cur&&cur.name===v.name?'selected':''}>${esc(v.name.replace(/^(Microsoft|Google|Apple)\s+/,''))} (${esc(v.lang)})</option>`).join('')}</select>`:'<p class="note">This device has not shared its voices yet. Tap Test voice once, then come back.</p>'}
+ <div class="lvrow"><b>Speed</b><div class="seg sm">${[[.75,'Slow'],[.9,'Normal'],[1.05,'Fast']].map(([r,n])=>`<button data-vr="${r}" class="${Math.abs((VP.rate||.9)-r)<.01?'on':''}">${n}</button>`).join('')}</div></div>
+ <div class="lvrow"><b>Read questions aloud</b><div class="seg sm"><button data-vq="1" class="${VP.readQ!==false?'on':''}">On</button><button data-vq="0" class="${VP.readQ===false?'on':''}">Off</button></div></div>
+ <div class="row" style="justify-content:flex-start"><button class="btn ghost" id="vtest">▶ Test voice</button></div></div>`}
+function bindVoice(){if(!$('#vcard'))return;const sel=$('#vsel');if(sel)sel.onchange=()=>{VP.name=sel.value;saveVP();say('Hi! This is my new voice.')};
+ document.querySelectorAll('[data-vr]').forEach(b=>b.onclick=()=>{VP.rate=+b.dataset.vr;saveVP();document.querySelectorAll('[data-vr]').forEach(x=>x.classList.toggle('on',x===b));say('This is how fast I will talk.')});
+ document.querySelectorAll('[data-vq]').forEach(b=>b.onclick=()=>{VP.readQ=b.dataset.vq==='1';saveVP();document.querySelectorAll('[data-vq]').forEach(x=>x.classList.toggle('on',x===b))});
+ $('#vtest').onclick=()=>{say('Hello! What is seven times eight? Take your time.');setTimeout(()=>{const had=!!$('#vsel');loadV();if(!had&&VLIST.length&&PC)parent()},1500)}}
+function settingsTab(){ensureRoles();if(!isAdmin())return accountCard()+voiceCard()+adminOnly('change settings, grown-ups, screen-time rules, holidays or restore backups')+backupCard().replace(/<h3 style="margin-top:14px">Restore[\s\S]*?<p class="note" id="bkrmsg"><\/p>/,'');return accountCard()+voiceCard()+backupCard()+gameSettingsCard()+holidaySettingsCard()+`<div class="card prog"><h3>Sync between devices</h3><p class="gr">Status: <b>${syncLabel()}</b></p><p class="note">Everything — chores, penalties, rewards, progress and school practice — is shared between every device signed in to your family. To add your partner, use “Invite another parent” in the Account section above.</p></div>
  <div class="card prog"><h3>Grown-ups</h3><p class="note">Each grown-up has their own PIN, so the app records who checked chores, gave a penalty, excused a day or changed a goal.</p>
  ${S.parents.map((p,i)=>`<div class="rw"><input class="tin" id="pn_${i}" value="${esc(p.name)}" maxlength="16" style="flex:1;margin:0"><button class="btn ghost" data-pp="${i}">Change PIN</button><button class="btn ghost" data-role="${i}" title="Tap to change">${p.role==='admin'?'👑 Admin':'👤 Parent'}</button>${S.parents.length>1?`<button class="btn ghost" data-pr="${i}">Remove</button>`:''}</div>`).join('')}
  <div class="row" style="justify-content:flex-start"><button class="btn" id="pns">Save names</button>${S.parents.length<4?'<button class="btn ghost" id="padd">Add a grown-up</button>':''}</div><p class="note" id="pm"></p></div>
