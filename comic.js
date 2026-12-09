@@ -79,7 +79,7 @@ function finish(){const g1=ctx.grade<=1,msg=t=>{root.querySelector('#cmsg').text
  const tips=[];const all=C.panels.flatMap(p=>[p.cap,...p.sp]).filter(s=>s.trim());
  if(all.some(s=>/^[a-z]/.test(s.trim())))tips.push('Start sentences with a capital letter.');
  if(all.some(s=>!/[.!?…"]$/.test(s.trim())))tips.push('End sentences with . ! or ?');
- if(!g1&&all.join(' ').split(/\s+/).length<25)tips.push('Try adding more detail — Xavi-level comics have 25+ words.'.replace('Xavi-level',ctx.name+"'s"));
+ if(!g1&&all.join(' ').split(/\s+/).length<25)tips.push('Try adding more detail — '+ctx.name+"'s comics can have 25+ words.");
  const ov=document.createElement('div');ov.className='ov gq';
  ov.innerHTML=`<div class="card" role="dialog"><div style="font-size:56px">🎉</div><h3>Ready to publish?</h3>${tips.length?`<p class="gr">✏️ Editor tips:</p>${tips.map(t=>`<p class="gr">• ${esc(t)}</p>`).join('')}<p class="note">You can fix these first, or publish now.</p>`:'<p class="gr">✨ Great writing — capitals and punctuation look good!</p>'}
  <div class="row"><button class="btn ghost" id="cfix">Fix it</button><button class="btn" id="cpub">📖 Publish</button></div></div>`;

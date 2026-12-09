@@ -29,7 +29,7 @@ const EVENTS=[
 {t:'🎮 Your friend wants to borrow $5.00 and promises to pay you back next week.',q:'What is wise?',o:[['Only lend what I could live without, and ask a grown-up',1,'Smart! Only lend money you would be okay not getting back.',0]],o2:['Lend all my savings',0,'Never lend money you need. Only lend what you could manage without.']}];
 function fresh(){return{week:1,save:0,spend:0,give:0,goal:null,bought:[],stand:0,given:0,earned:0,interest:0,lessons:[],log:[]}}
 function save(){ctx.save(P)}
-/* ===================== Xavi: Pocket Money ===================== */
+/* ===================== Older kids: Pocket Money ===================== */
 function home(){if(ctx.grade<=1)return coinHome();const g=P.goal;
  root.innerHTML=`<div class="top"><button class="btn ghost" id="px">← Back</button><span class="sp"></span><span class="pill">Week ${P.week}</span></div>
  <h2>💰 Pocket Money</h2><p class="sub">Every week you get ${$$(ALLOW)}. Split it, spend it wisely, and grow your savings!</p>
@@ -113,7 +113,7 @@ function stand(){const cost=1500;
 function lessons(){root.innerHTML=`<div class="top"><button class="btn ghost" id="pb">← Back</button></div><h2>📘 Money lessons</h2><p class="sub">A new lesson unlocks every week you finish.</p>
  ${LESSONS.map(L=>{const on=P.lessons.includes(L[1]);return`<div class="card prog" style="${on?'':'opacity:.5'}"><h3>${on?L[0]:'🔒'} ${esc(L[1])}</h3>${on?`<p class="gr">${esc(L[2])}</p>`:''}</div>`}).join('')}`;
  root.querySelector('#pb').onclick=home}
-/* ===================== Xoan: Coin Shop ===================== */
+/* ===================== Younger kids: Coin Shop ===================== */
 const COINS=[[1,'penny','1¢','#c47a3c',30],[5,'nickel','5¢','#b9bcc2',36],[10,'dime','10¢','#d6d9de',26],[25,'quarter','25¢','#c8ccd2',42]];
 const TOYS=[['🍭','lollipop'],['🎈','balloon'],['🍪','cookie'],['🧸','teddy'],['🖍️','crayon'],['🍎','apple'],['⭐','sticker'],['🦆','rubber duck']];
 const coinHtml=(c,attr='')=>`<button class="coin" ${attr} style="background:${c[3]};width:${c[4]+30}px;height:${c[4]+30}px"><b>${c[2]}</b></button>`;
