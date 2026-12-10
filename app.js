@@ -598,7 +598,7 @@ function tvStatus(){const d=new Date(),w=d.getDay(),m=d.getHours()*60+d.getMinut
  return`<div class="tv off">📺 ${msg}</div>`}
 function home(){WHO='';stopPlay();VIEW=home;clearInterval(timerI);kid=null;document.documentElement.style.removeProperty('--kid');
  $('#app').innerHTML=`<div class="top"><button class="pill syncp shopb" id="syncb">${syncLabel()}</button><span class="sp"></span><button class="btn ghost" id="par" style="font-size:16px">Parent corner</button></div>
- <div class="hero"><img class="brand" src="logo.png" alt="QuestNest" width="640" height="426"><p class="sub">Bath, fruit, homework, a learning quest — then outside to play!</p></div>
+ <div class="hero"><img class="brand" src="logo.png" alt="QuestNest" width="640" height="426"><p class="sub">Learn, play and grow, one quest at a time.</p></div>
  <div class="kids">${['g4','g1'].map(k=>{const K=S.kids[k];return`<button class="kidc" data-k="${k}" style="background:${K.color}">
  <svg viewBox="0 0 100 100"><path fill="#fff" d="M50 5l13 28 31 4-23 21 6 31-27-15-27 15 6-31L6 37l31-4z"/></svg>
  <div class="av">${esc(K.name[0]||'?')}</div><div><div class="nm">${esc(K.name)}</div><div class="gr">Grade ${K.grade} · ★ ${S.stars[k]} · ${level(S.stars[k])}</div></div></button>`}).join('')}</div>
