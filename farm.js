@@ -104,7 +104,7 @@ function endDay(){if(!F.planted&&!F.animals.chicken){tip('Plant some seeds first
   ov.innerHTML=`<div class="card" role="dialog"><h3>☀️ Good morning, farmer!</h3>
    <div class="tw-r"><span>🌱 Plants that grew</span><b>${grew}</b></div>${dry?`<div class="tw-r"><span>🥵 Too dry to grow</span><b>${dry}</b></div>`:''}${made.length?`<div class="tw-r"><span>🐾 Animals</span><b>${made.join(' ')}</b></div>`:''}${feed?`<div class="tw-r"><span>🌾 Animal feed</span><b>−${feed}</b></div>`:''}${bonus?`<div class="tw-r"><span>⭐ Quiz bonus</span><b>+${bonus}</b></div>`:''}
    ${F.rain?'<p class="gr">🌧️ It rained last night — every plant is watered today!</p>':''}
-   <p class="gr" style="background:#fff7e0;border-radius:12px;padding:10px">💡 ${esc(TIPS[(F.day+rnd(3))%TIPS.length])}</p>
+   <p class="gr" style="background:#fff7e0;border-radius:12px;padding:10px;color:#2a2340">💡 ${esc(TIPS[(F.day+rnd(3))%TIPS.length])}</p>
    <div class="row"><button class="btn" id="fok">Back to the farm ▶</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('#fok').onclick=()=>ov.remove()})}
 function checkGoals(){for(const g of GOALS){if(F.goals.includes(g.id))continue;if(g.f(F)){F.goals.push(g.id);const got=ctx.award(g.t);
