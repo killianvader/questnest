@@ -22,7 +22,7 @@ let SAYN=0;
 function say(t,opt){t=speakable(t).trim();if(!t)return;opt=opt||{};try{const n=++SAYN;speechSynthesis.cancel();
  const parts=(t.match(/[^.!?]+[.!?]*["”')]*\s*/g)||[t]).map(x=>x.trim()).filter(Boolean),chunks=[];
  for(const x of parts){const l=chunks[chunks.length-1];if(l&&l.length+x.length<120)chunks[chunks.length-1]=l+' '+x;else chunks.push(x)}
- const v=pickV();let i=0;const next=()=>{if(n!==SAYN||i>=chunks.length)return;const u=new SpeechSynthesisUtterance(chunks[i++]);u.rate=(opt.rate||VP.rate||.9);u.lang=v?v.lang:'en-US';if(v)u.voice=v;u.onend=()=>setTimeout(next,60);u.onerror=e=>{if(e&&e.error!=='interrupted'&&e.error!=='canceled')setTimeout(next,60)};speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}};
+ const v=pickV();let i=0;const next=()=>{if(n!==SAYN)return;if(i>=chunks.length){if(opt.onend)opt.onend();return}const u=new SpeechSynthesisUtterance(chunks[i++]);u.rate=(opt.rate||VP.rate||.9);u.lang=v?v.lang:'en-US';if(v)u.voice=v;u.onend=()=>setTimeout(next,60);u.onerror=e=>{if(e&&e.error!=='interrupted'&&e.error!=='canceled')setTimeout(next,60)};speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}};
  setTimeout(next,40)}catch(e){}}
 const PRAISE=['Great job!','Awesome!','You got it!','Super star!','Brilliant!','Way to go!','Nailed it!'];
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -855,7 +855,7 @@ function renderClock(rem){let c=$('#gclock');if(!c){c=document.createElement('di
  if(rem==null&&PLAY){const st=zoneState(PLAY.k);rem=Math.min(st.left==null?1e9:st.left,st.sessLeft==null?1e9:st.sessLeft,(cutMin()-nowMin())*60)}
  c.textContent=rem>=1e8?'🎮 Playing':`⏱️ ${mmss(rem)} left`;c.classList.toggle('low',rem<300)}
 function zoneScreen(k){stopPlay();VIEW=()=>zoneScreen(k);const st=zoneState(k),c=gz(),G=gameRec(k);
- const games=[['island','🧱','Quest Island','3D adventure',true],['town','🏘️','My Little Town','Build & run a town',true],['farm','🌱','The Farm','Grow and harvest',true],['comic','💬','Comic Maker','Make your own comics',true],['flip','📒','Flip Books','Draw it, flip it, watch it move',true],['book','📚','Make a Book','Write your own book',true]];
+ const games=[['island','🧱','Quest Island','3D adventure',true],['town','🏘️','My Little Town','Build & run a town',true],['farm','🌱','The Farm','Grow and harvest',true],['comic','💬','Comic Maker','Make your own comics',true],['flip','🎬','Cartoon Maker','Draw pictures that move',true],['book','📚','Make a Book','Write your own book',true]];
  const timeLine=st.open?(st.weekend?(c.wkCap?`${mmss(st.left)} left today · `:'')+`break after ${Math.ceil(st.sessLeft/60)} more min · closes at ${fmtCut()}`:`${mmss(st.left)} of game time left · closes at ${fmtCut()}`):'';
  $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Back</button><span class="sp"></span><span class="pill"><span class="star">★</span> ${wallet(k)}</span></div>
  <h2>🎮 Game Zone</h2>
@@ -993,14 +993,14 @@ Rules: completely suitable for young children; nothing frightening or violent; a
 Exactly ${pages} pages. Give each page one emoji that fits the picture on that page.
 Reply with ONLY this JSON: {"title":"...","pages":[{"emoji":"🌲","text":"..."}],"lesson":"one short sentence"}`;
  const saveBook=(out,built)=>{const pg=(Array.isArray(out.pages)?out.pages:[]).map(p=>({emoji:String(p&&p.emoji||'📖').slice(0,8),text:String(p&&p.text||'').trim().slice(0,1600)})).filter(p=>p.text).slice(0,21);if(pg.length<2)return false;
-  const id='b'+Date.now().toString(36);S.books[id]={id,k,mode:W.mode,title:String(out.title||'My story').slice(0,80),pages:pg,lesson:String(out.lesson||'').slice(0,200),date:today(),by:bed?WHO:S.kids[k].name,cover:W.ch.hero&&W.ch.hero.length?STORY.hero[W.ch.hero[0]][0]:'📖',builtIn:!!built};save();SW=null;stopPlay();if(!bed)checkBadges(k);readBook(id,0);return true};
+  const id='b'+Date.now().toString(36);S.books[id]={id,k,mode:W.mode,title:String(out.title||'My story').slice(0,80),pages:pg,lesson:String(out.lesson||'').slice(0,200),date:today(),by:bed?WHO:S.kids[k].name,cover:W.ch.hero&&W.ch.hero.length?STORY.hero[W.ch.hero[0]][0]:'📖',builtIn:!!built,art:(()=>{const x=storySummary(W);return{hero:x.hero,color:x.color,wear:x.wear,size:x.size,friends:x.friends,place:x.place}})()};save();SW=null;stopPlay();if(!bed)checkBadges(k);readBook(id,0);return true};
  if(!smp){saveBook(templateStory(s,g,bed,s.pages),true);return}
  try{const r=await smp(prompt,{modelTier:'default'});const t=String(r&&r.text||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw{code:'bad_json'};const out=JSON.parse(m[0]);
   if(!saveBook(out,false))throw{code:'bad_json'}}
  catch(e){const c=e&&e.code;if(c==='rate_limited'){W.busy=false;W.msg='Too many stories right now, try again in a minute.';if(SW)drawStoryReview();return}saveBook(templateStory(s,g,bed,s.pages),true)}}
 /* reader */
 let TTS=null;const ttsP=(async()=>{try{const C=await waitClaude();if(!C)return null;TTS=await C.use('tts');return TTS}catch(e){return null}})();
-async function readAloud(text,slow){try{const t=TTS||await ttsP;if(t){await t.speak(text,{voice:'airy',rate:slow?0.85:0.95});return}}catch(e){}say(text,slow?{rate:.75}:null)}
+async function readAloud(text,slow,onend){try{const t=TTS||await ttsP;if(t){await t.speak(text,{voice:'airy',rate:slow?0.85:0.95});if(onend)onend();return}}catch(e){}say(text,Object.assign(slow?{rate:.75}:{},{onend}))}
 function stopAloud(){SAYN++;try{if(TTS)TTS.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 
 /* 🎙️ talk-to-type: a mic button beside text boxes (not spelling answers) */
@@ -1016,22 +1016,35 @@ function stopAloud(){SAYN++;try{if(TTS)TTS.stop()}catch(e){}try{speechSynthesis.
  const scan=()=>document.querySelectorAll(SEL).forEach(add);
  new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan()})();
 function canReadShelf(k){return nowMin()<cutMin()}
-function readBook(id,p){VIEW=null;const b=S.books[id];if(!b){shelf(SHELFK);return}const k=b.k,n=b.pages.length;p=Math.max(0,Math.min(n,p||0));
- if(p===n){stopAloud();$('#app').innerHTML=`<div class="done card"><div style="font-size:64px;line-height:1">${esc(b.cover||'📖')}</div><h1 style="margin-top:8px">The End</h1>${b.lesson?`<p class="gr">💡 ${esc(b.lesson)}</p>`:''}<div class="row"><button class="btn ghost" id="again">Read again</button><button class="btn" id="tos">My Bookshelf</button></div></div>`;
-  $('#again').onclick=()=>readBook(id,0);$('#tos').onclick=()=>shelf(k);return}
- const pg=b.pages[p],words=pg.text.split(/(\s+)/).map(w=>/\S/.test(w)?`<span class="w">${esc(w)}</span>`:w).join('');
- $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="quit">✕</button><div class="bar"><i style="width:${(p+1)/n*100}%"></i></div><span class="pill">${p+1} / ${n}</span></div>
- ${p===0?`<h2 style="text-align:center">${esc(b.title)}</h2>${b.builtIn?'<p class="note" style="text-align:center;margin:0">Written by the app\'s own story builder</p>':''}`:''}
- <div class="card book ${b.mode==='bedtime'?'night':''}"><div class="be">${esc(pg.emoji)}</div><p class="btx">${words}</p></div>
- <p class="note" style="text-align:center">Tap a word to hear it.</p>
- <div class="row"><button class="btn ghost" id="pv" ${p?'':'disabled'}>◀</button><button class="speak" id="rd">🔊 Read this page</button><button class="btn" id="nx">${p===n-1?'Finish':'Next ▶'}</button></div>`;
- $('#quit').onclick=()=>{stopAloud();shelf(k)};$('#pv').onclick=()=>{stopAloud();readBook(id,p-1)};$('#nx').onclick=()=>{stopAloud();readBook(id,p+1)};
- $('#rd').onclick=()=>readAloud(pg.text);document.querySelectorAll('.btx .w').forEach(w=>w.onclick=()=>{say(w.textContent.replace(/[^A-Za-z'’-]/g,''));w.classList.add('hi');setTimeout(()=>w.classList.remove('hi'),600)})}
+const BOOK={auto:false,tok:0,busy:false};
+function pageSwish(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const len=AC.sampleRate*.35,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2)*Math.sin(Math.PI*i/len);const src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();f.type='bandpass';f.frequency.value=1800;f.Q.value=.7;g.gain.value=.25;src.buffer=buf;src.connect(f);f.connect(g);g.connect(AC.destination);src.start()}catch(e){}}
+function bookPageHtml(b,p){const n=b.pages.length;
+ if(p>=n)return`<div class="bpg end"><div class="bpi">${window.BookArt?BookArt.scene(b,n-1):''}</div><div class="bpt"><h2 style="text-align:center;margin:6px 0">The End</h2>${b.lesson?`<p class="gr" style="text-align:center">💡 ${esc(b.lesson)}</p>`:''}<div class="row"><button class="btn ghost" id="again">Read again</button><button class="btn" id="tos">My Bookshelf</button></div></div></div>`;
+ const pg=b.pages[p],words=esc(pg.text).split(/(\s+)/).map(w=>/\S/.test(w)?`<span class="w">${w}</span>`:w).join('');
+ return`<div class="bpg"><div class="bpi">${window.BookArt?BookArt.scene(b,p):`<div class="be">${esc(pg.emoji||'📖')}</div>`}</div><div class="bpt">${p===0?`<h2 class="btitle">${esc(b.title)}</h2>`:''}<p class="btx">${words}</p><span class="bpn">${p+1}</span></div></div>`}
+function readBook(id,p,dir){VIEW=null;const b=S.books[id];if(!b){shelf(SHELFK);return}const k=b.k,n=b.pages.length;p=Math.max(0,Math.min(n,p||0));const tok=++BOOK.tok;
+ $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="quit">✕</button><div class="bar"><i style="width:${Math.min(1,(p+1)/n)*100}%"></i></div><span class="pill">${Math.min(p+1,n)} / ${n}</span></div>
+ <div class="bkv ${b.mode==='bedtime'?'night':''}" id="bkv">${bookPageHtml(b,p)}</div>
+ ${p<n?`<p class="note" style="text-align:center;margin:6px 0">Swipe or tap ◀ ▶ to turn the page. Tap a word to hear it.</p>
+ <div class="row bkc"><button class="btn ghost" id="pv" ${p?'':'disabled'} aria-label="Previous page">◀</button><button class="speak" id="rd">🔊 Read page</button><button class="btn ${BOOK.auto?'':'ghost'}" id="auto">${BOOK.auto?'⏸ Stop':'▶ Read to me'}</button><button class="btn" id="nx" aria-label="Next page">▶</button></div>`:''}`;
+ const turn=np=>{if(BOOK.busy||np<0||np>n||np===p)return;stopAloud();BOOK.tok++;const v=$('#bkv');const red=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(!v||red){readBook(id,np);return}
+  BOOK.busy=true;pageSwish();const cur=v.querySelector('.bpg');const tmp=document.createElement('div');tmp.innerHTML=bookPageHtml(b,np);const nx=tmp.firstElementChild;
+  if(np>p){nx.classList.add('under');v.insertBefore(nx,cur);cur.classList.add('flipout')}else{nx.classList.add('flipin');v.appendChild(nx)}
+  const t2=BOOK.tok;setTimeout(()=>{BOOK.busy=false;if(t2===BOOK.tok)readBook(id,np)},620)};
+ $('#quit').onclick=()=>{BOOK.auto=false;stopAloud();BOOK.tok++;shelf(k)};
+ if(p>=n){$('#again').onclick=()=>{BOOK.auto=false;readBook(id,0)};$('#tos').onclick=()=>{BOOK.auto=false;shelf(k)};if(BOOK.auto){BOOK.auto=false;say('The end.')}return}
+ $('#pv').onclick=()=>{BOOK.auto=false;turn(p-1)};$('#nx').onclick=()=>{BOOK.auto=false;turn(p+1)};
+ const pg=b.pages[p];const readThen=()=>{let done=false;const go=()=>{if(done||tok!==BOOK.tok||!BOOK.auto)return;done=true;setTimeout(()=>{if(tok===BOOK.tok&&BOOK.auto)turn(p+1)},700)};readAloud((p===0?b.title+'. ':'')+pg.text,false,go);setTimeout(go,(pg.text.split(/\s+/).length*520)+6000)};
+ $('#rd').onclick=()=>{BOOK.auto=false;readAloud(pg.text)};
+ $('#auto').onclick=()=>{BOOK.auto=!BOOK.auto;if(BOOK.auto){readThen();const a=$('#auto');a.textContent='⏸ Stop';a.classList.remove('ghost')}else{stopAloud();readBook(id,p)}};
+ document.querySelectorAll('.btx .w').forEach(w=>w.onclick=()=>{say(w.textContent.replace(/[^A-Za-z'’-]/g,''));w.classList.add('hi');setTimeout(()=>w.classList.remove('hi'),600)});
+ const v=$('#bkv');let sx=null,sy=0;v.onpointerdown=e=>{sx=e.clientX;sy=e.clientY};v.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4){BOOK.auto=false;turn(dx<0?p+1:p-1)}};
+ if(BOOK.auto)readThen()}
 let SHELFK=null;
 function shelf(k){SHELFK=k;stopPlay();VIEW=()=>shelf(k);const L=Object.values(S.books||{}).filter(b=>b&&b.k===k).sort((a,b)=>a.date<b.date?1:-1);const open=canReadShelf(k);
  $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Back</button></div><h2>📚 ${esc(S.kids[k].name)}'s Bookshelf</h2>
  ${open?'':`<div class="lockmsg">🌙 The bookshelf rests after ${fmtCut()}. A grown-up can open bedtime stories with their PIN.</div>`}
- <div class="shelf">${L.map(b=>`<button class="bk ${b.mode==='bedtime'?'night':''}" data-b="${b.id}"><span class="bc">${esc(b.cover||'📖')}</span><b>${esc(b.title)}</b><small>${b.mode==='bedtime'?'🌙 Bedtime':'✏️ My book'} · ${sday(dsDate(b.date))}</small></button>`).join('')||'<p class="note">No books yet. Make one in the Game Zone, or a bedtime story with a grown-up.</p>'}</div>`;
+ <div class="shelf">${L.map(b=>`<button class="bk ${b.mode==='bedtime'?'night':''}" data-b="${b.id}"><span class="bc">${window.BookArt&&b.pages&&b.pages.length?BookArt.scene(b,0):esc(b.cover||'📖')}</span><b>${esc(b.title)}</b><small>${b.mode==='bedtime'?'🌙 Bedtime':'✏️ My book'} · ${sday(dsDate(b.date))}</small></button>`).join('')||'<p class="note">No books yet. Make one in the Game Zone, or a bedtime story with a grown-up.</p>'}</div>`;
  $('#back').onclick=()=>kidScreen(k);
  document.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{if(canReadShelf(k))readBook(x.dataset.b,0);else askPin('Grown-up: open this story',()=>readBook(x.dataset.b,0))})}
 
@@ -1083,7 +1096,7 @@ async function launchPocket(k){try{await loadScript('pocket.js')}catch(e){say('P
   award:(id,title)=>{const D=day(k);const R=D.pocket=D.pocket||{stars:0,ids:[]};if(R.stars>=2||R.ids.includes(id))return false;R.stars++;R.ids.push(id);S.stars[k]+=1;D.stars=(D.stars||0)+1;logChange(k,'Pocket Money: '+title+' (+1 star)','App');save();checkBadges(k);return true},
   exit:()=>kidScreen(k)})}
 async function launchFlip(k){if(!zoneState(k).open){zoneScreen(k);return}
- try{await loadScript('flipbook.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Flip Books couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>zoneScreen(k);return}
+ try{await loadScript('flipbook.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Cartoon Maker couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>zoneScreen(k);return}
  VIEW=null;S.flips=S.flips||{};const end=()=>{try{window.FlipBook.stop()}catch(e){}stopPlay();zoneScreen(k)};
  window.FlipBook.start({k,grade:S.kids[k].grade,name:S.kids[k].name,
   list:()=>Object.values(S.flips||{}).filter(b=>b&&b.k===k).sort((a,b)=>(b.created||0)-(a.created||0)),

@@ -390,6 +390,49 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;b
 .hrow.off b{text-decoration:line-through;opacity:.6}
 .hrow .btn{flex:none;white-space:nowrap;width:132px;font-size:15px;padding:8px 10px;min-height:42px;margin:0}
 @media (max-width:480px){.g3{grid-template-columns:1fr}}
+
+/* page-turning picture books */
+.bkv{position:relative;max-width:720px;margin:10px auto 0;perspective:1800px}
+.bpg{position:relative;background:#fffdf6;color:#2a2340;border-radius:8px 20px 20px 8px;box-shadow:0 6px 0 #e9dcc0,0 10px 26px rgba(0,0,0,.12);overflow:hidden;transform-origin:left center;backface-visibility:hidden;border-left:6px solid #e9dcc0}
+.bkv.night .bpg{background:#221d40;color:#f4efff;border-left-color:#3a3166;box-shadow:0 6px 0 #15122a,0 10px 26px rgba(0,0,0,.3)}
+.bpi{line-height:0;background:#cfe9ff}
+.bpi svg{width:100%;height:auto;display:block}
+.bpi .be{line-height:1;font-size:100px;text-align:center;padding:20px}
+.bpt{padding:14px 20px 34px;position:relative}
+.btitle{text-align:center;margin:4px 0 2px;font-size:clamp(22px,5.4vw,30px)}
+.bpg .btx{margin:10px auto 0}
+.bpn{position:absolute;right:16px;bottom:10px;font-weight:800;font-size:13px;opacity:.55}
+.bpg.under{position:absolute;inset:0 0 auto 0}
+.bpg.flipout{z-index:2;animation:bflip .6s cubic-bezier(.45,.05,.55,.95) forwards}
+.bpg.flipin{position:absolute;inset:0 0 auto 0;z-index:2;animation:bflip .6s cubic-bezier(.45,.05,.55,.95) reverse forwards}
+@keyframes bflip{0%{transform:rotateY(0);filter:brightness(1)}60%{filter:brightness(.75)}100%{transform:rotateY(-178deg);filter:brightness(.6)}}
+.bkc{flex-wrap:nowrap;gap:8px}.bkc .btn,.bkc .speak{padding-left:12px;padding-right:12px;white-space:nowrap}
+.bk .bc svg{width:100%;height:auto;display:block;border-radius:12px}
+.bk .bc{display:block;width:100%;line-height:0}
+/* picture animations */
+.bart text,.bart circle,.bart line,.bart polygon{transform-box:fill-box}
+.bart .sway{transform-origin:50% 100%;animation:bsw 4.5s ease-in-out infinite}
+.bart .bob{animation:bbob 2.6s ease-in-out infinite}
+.bart .bob2{animation:bbob 3.1s ease-in-out infinite .4s}
+.bart .float{animation:bbob 3.4s ease-in-out infinite}
+.bart .float2{animation:bbob 4.2s ease-in-out infinite 1s}
+.bart .drift{animation:bdr 14s ease-in-out infinite alternate}
+.bart .drift2{animation:bdr 18s ease-in-out infinite alternate-reverse}
+.bart .swim{animation:bswim 7s ease-in-out infinite alternate}
+.bart .swim2{animation:bswim 9s ease-in-out infinite alternate-reverse}
+.bart .bub,.bart .bub2{animation:bbub 4s linear infinite}.bart .bub2{animation-delay:2s}
+.bart .tw{animation:btw 2.4s ease-in-out infinite}
+.bart .rain{animation:brain .8s linear infinite}
+.bart .snow{animation:bsnow 5s linear infinite}
+.bart .flash{animation:bflash 3s steps(1) infinite}
+.bart .spin{transform-origin:50% 50%;animation:bspin 24s linear infinite}
+.bart .glow{animation:bglow 1.8s ease-in-out infinite}
+.bart .pop{transform-origin:50% 100%;animation:bpop .6s ease-out both}
+@keyframes bsw{50%{transform:rotate(3deg)}}@keyframes bbob{50%{transform:translateY(-6px)}}@keyframes bdr{to{transform:translateX(40px)}}
+@keyframes bswim{to{transform:translateX(-60px)}}@keyframes bbub{from{transform:translateY(0);opacity:.9}to{transform:translateY(-120px);opacity:0}}
+@keyframes btw{50%{opacity:.25}}@keyframes brain{to{transform:translateY(40px)}}@keyframes bsnow{to{transform:translateY(80px) translateX(10px)}}
+@keyframes bflash{0%,92%{opacity:0}93%,97%{opacity:1}}@keyframes bspin{to{transform:rotate(360deg)}}@keyframes bglow{50%{filter:drop-shadow(0 0 8px #fff6a0)}}@keyframes bpop{from{transform:scale(0)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.bart *{animation:none!important}}
 </style>
 <style>
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(fonts/fredoka-latin-500-normal.woff2) format('woff2')}
@@ -405,6 +448,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;b
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="bookart.js"></script>
 <script src="platform.js"></script>
 </body>
 </html>
