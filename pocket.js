@@ -29,20 +29,23 @@ const EVENTS=[
 {t:'🎮 Your friend wants to borrow $5.00 and promises to pay you back next week.',q:'What is wise?',o:[['Only lend what I could live without, and ask a grown-up',1,'Smart! Only lend money you would be okay not getting back.',0]],o2:['Lend all my savings',0,'Never lend money you need. Only lend what you could manage without.']}];
 function fresh(){return{week:1,save:0,spend:0,give:0,goal:null,bought:[],stand:0,given:0,earned:0,interest:0,lessons:[],log:[]}}
 function save(){ctx.save(P)}
+/* real-life weeks: allowance once per calendar week (Monday to Sunday) */
+const wkKey=d=>{d=new Date(d||Date.now());d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const paidThisWeek=()=>P.paidWk===wkKey();
 /* ===================== Older kids: Pocket Money ===================== */
 function home(){if(ctx.grade<=1)return coinHome();const g=P.goal;
  root.innerHTML=`<div class="top"><button class="btn ghost" id="px">← Back</button><span class="sp"></span><span class="pill">Week ${P.week}</span></div>
  <h2>💰 Pocket Money</h2><p class="sub">Every week you get ${$$(ALLOW)}. Split it, spend it wisely, and grow your savings!</p>
  <div class="pm-jars">${jar('🐷','Save',P.save,'#ffd6ec')}${jar('🛍️','Spend',P.spend,'#c9f2dc')}${jar('🎁','Give',P.give,'#d9e6ff')}</div>
  ${g?goalCard():`<div class="card prog"><h3>🎯 Pick something big to save for</h3><div class="pm-goals">${GOALS.map((x,i)=>`<button class="pm-g" data-goal="${i}"><span>${x[0]}</span><b>${x[1]}</b><small>${$$(x[2])}</small></button>`).join('')}</div></div>`}
- <div class="row"><button class="btn" id="pweek">💵 Get this week's ${$$(ALLOW)}</button></div>
+ <div class="row">${paidThisWeek()?`<button class="btn" disabled>✅ This week's ${$$(ALLOW)} is in your jars</button>`:`<button class="btn" id="pweek">💵 Get this week's ${$$(ALLOW)}</button>`}</div>${paidThisWeek()?'<p class="note" style="text-align:center">Your next pocket money comes on Monday. Spend wisely until then!</p>':''}
  <div class="row"><button class="btn ghost" id="pshop" ${P.spend<85?'disabled':''}>🏪 Go to the shop</button><button class="btn ghost" id="pstand">🍋 Lemonade stand${P.stand?' ✓':''}</button><button class="btn ghost" id="plearn">📘 Money lessons</button></div>
  <div class="card prog"><h3>📒 My money diary</h3>${P.log.length?P.log.slice(-5).reverse().map(l=>`<p class="note" style="margin:4px 0">${esc(l)}</p>`).join(''):'<p class="note">Nothing yet. Get your first allowance!</p>'}
  <p class="note">Total earned from interest: ${$$(P.interest)} · Given to others: ${$$(P.given)}</p></div>`;
  const $=s=>root.querySelector(s);
  $('#px').onclick=()=>ctx.exit();
  root.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{const x=GOALS[+b.dataset.goal];P.goal={e:x[0],n:x[1],p:x[2]};ctx.say(`Great goal! ${x[1]} costs ${(x[2]/100).toFixed(2)} dollars.`);save();home()});
- $('#pweek').onclick=payday;$('#pshop').onclick=shop;$('#pstand').onclick=stand;$('#plearn').onclick=lessons;
+ if($('#pweek'))$('#pweek').onclick=payday;$('#pshop').onclick=shop;$('#pstand').onclick=stand;$('#plearn').onclick=lessons;
  const gb=$('#pbuyg');if(gb)gb.onclick=buyGoal;const gc=$('#pchg');if(gc)gc.onclick=()=>{P.goal=null;save();home()}}
 function jar(e,n,c,col){return`<div class="pm-jar" style="background:${col}"><span>${e}</span><b>${$$(c)}</b><small>${n}</small></div>`}
 function goalCard(){const g=P.goal,pc=Math.min(100,Math.round(P.save/g.p*100)),left=Math.max(0,g.p-P.save),per=P.lastSave||500,wk=Math.ceil(left/per);
@@ -51,7 +54,7 @@ function goalCard(){const g=P.goal,pc=Math.min(100,Math.round(P.save/g.p*100)),l
  <div class="row" style="justify-content:flex-start">${left?'':`<button class="btn" id="pbuyg">Buy my ${esc(g.n)}!</button>`}<button class="btn ghost" id="pchg">Change goal</button></div></div>`}
 function buyGoal(){const g=P.goal;if(P.save<g.p)return;P.save-=g.p;P.bought.push(g.e+' '+g.n);P.log.push(`Week ${P.week}: bought my ${g.n} with savings! 🎉`);ctx.award('goal-'+g.n,`Saved up and bought: ${g.n}`);ctx.sfx('win');ctx.say(`You did it! You saved up for your ${g.n}!`);P.goal=null;save();home()}
 /* ---- payday: split into jars ---- */
-function payday(){let s=500,sp=400,gv=100;const bd=P._bday;
+function payday(){if(paidThisWeek()){home();return}let s=500,sp=400,gv=100;const bd=P._bday;
  const total=ALLOW+(bd?2000:0);if(bd){s=1000;sp=800;gv=200}
  const draw=()=>{root.innerHTML=`<div class="top"><button class="btn ghost" id="pb">← Back</button></div><h2>💵 Payday! Week ${P.week}</h2>
   <p class="sub">You have <b>${$$(total)}</b>${bd?' (allowance + birthday money)':''}. Split it into your jars. Tap − and +.</p>
@@ -62,7 +65,7 @@ function payday(){let s=500,sp=400,gv=100;const bd=P._bday;
   const $=q=>root.querySelector(q);$('#pb').onclick=home;
   root.querySelectorAll('[data-m],[data-p]').forEach(b=>b.onclick=()=>{const id=b.dataset.m||b.dataset.p,d=b.dataset.m?-100:100,left=total-(s+sp+gv);if(d>0&&left<=0)return;
    if(id==='s')s=Math.max(0,s+d);if(id==='sp')sp=Math.max(0,sp+d);if(id==='g')gv=Math.max(0,gv+d);draw()});
-  $('#pok').onclick=()=>{P.save+=s;P.spend+=sp;P.give+=gv;P.lastSave=s;P.log.push(`Week ${P.week}: got ${$$(total)} → saved ${$$(s)}, spend ${$$(sp)}, give ${$$(gv)}.`);P._bday=false;save();weekEvent()}};
+  $('#pok').onclick=()=>{if(paidThisWeek()){home();return}P.paidWk=wkKey();P.save+=s;P.spend+=sp;P.give+=gv;P.lastSave=s;P.log.push(`Week ${P.week}: got ${$$(total)} → saved ${$$(s)}, spend ${$$(sp)}, give ${$$(gv)}.`);P._bday=false;save();weekEvent()}};
  draw()}
 /* ---- a money decision each week ---- */
 function weekEvent(){const ev=pick(EVENTS),good=ev.o[0],opts=shuffle([[good[0],1],[ev.o2[0],0]]);
