@@ -1,4 +1,4 @@
-/* Hero Choices — character & values stories for After-School Quest */
+/* Hero Choices, character & values stories for After-School Quest */
 (function(){
 const TOPICS={kind:['💛','Kindness'],honest:['🪞','Honesty'],respect:['🙏','Respect'],share:['🤝','Sharing'],sorry:['🩹','Saying sorry'],thanks:['🌻','Gratitude'],calm:['🌬️','Staying calm'],resp:['🎒','Responsibility'],friend:['🧑‍🤝‍🧑','Friendship'],brave:['🛡️','Being brave'],safe:['🚦','Staying safe']};
 /* [id, level(1=K–1, 2=gr 2–5), topic, scene, title, story, question, choices[[text, 2 best / 1 okay / 0 not good, what happens]], why, talk] */

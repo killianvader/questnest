@@ -1,4 +1,4 @@
-/* Flip Book — draw a page, copy it, change it a little, then flip! */
+/* Flip Book, draw a page, copy it, change it a little, then flip! */
 (function(){
 const W=400,H=300,MAXP=30,MAXB=8;
 const COLS=['#2a2340','#ef4444','#f97316','#facc15','#22c55e','#3b82f6','#a855f7','#ec4899','#8b5a2b','#ffffff'];

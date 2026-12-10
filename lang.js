@@ -1,4 +1,4 @@
-/* Language Island — free Spanish & French starter for After-School Quest */
+/* Language Island, free Spanish & French starter for After-School Quest */
 (function(){
 const LANGS={es:{flag:'🇪🇸',name:'Spanish',native:'Español',tts:'es-ES',hi:'¡Hola!'},fr:{flag:'🇫🇷',name:'French',native:'Français',tts:'fr-FR',hi:'Bonjour !'}};
 /* [emoji, English, Spanish, French] */

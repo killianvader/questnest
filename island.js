@@ -1,4 +1,4 @@
-/* Quest Island — a small blocky 3D world for After-School Quest.
+/* Quest Island, a small blocky 3D world for After-School Quest.
    Loaded on demand by index.html; uses three.js r128 (global THREE). */
 (function(){
 'use strict';
@@ -144,7 +144,7 @@ function check(dt){cool-=dt;const pr=ctx.progress();
  if(Math.hypot(pos.x-captain.position.x,pos.z-captain.position.z)<2.6){cool=2;if(pr.hb){tip('Captain: "Ahoy, explorer! Come back tomorrow for new ports."');return}
   if(pr.stamps.length>=ports.length){ctx.finish('hb');updateHud();tip('🧑‍✈️ "A full passport! Well done!" +3 stars',4500)}else tip(`🧑‍✈️ "Visit each port on the dock, learn about the place and answer my question to get a stamp." (${pr.stamps.length}/${ports.length})`,5000)}}
 function ask(kind,obj){paused=true;keys={};
- if(kind==='math'){ctx.question(ctx.mathQ(),'⛰️ Math stone',ok=>{paused=false;if(ok){ctx.key(obj.id);obj.st.material.color.set(0x6fcf5a);updateHud();tip(`🗝️ You got a key! (${ctx.progress().keys.length}/3)`)}else tip('Not this time — walk away and come back to try another question.')})}
+ if(kind==='math'){ctx.question(ctx.mathQ(),'⛰️ Math stone',ok=>{paused=false;if(ok){ctx.key(obj.id);obj.st.material.color.set(0x6fcf5a);updateHud();tip(`🗝️ You got a key! (${ctx.progress().keys.length}/3)`)}else tip('Not this time, walk away and come back to try another question.')})}
  else{const c=obj.card,q=c.q[0];ctx.learnThenAsk(c,{prompt:q[0],answer:q[1],wrong:q[2]},ok=>{paused=false;if(ok){ctx.stamp(obj.i);obj.g.children[0].material.color.set(0x48b66e);updateHud();tip(`📮 Stamp for ${c.t}!`)}else tip('Read the card again and come back to try once more.')})}}
 
 /* ---------- loop ---------- */

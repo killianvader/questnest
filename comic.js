@@ -1,4 +1,4 @@
-/* Comic Maker — make-your-own comics for After-School Quest */
+/* Comic Maker, make-your-own comics for After-School Quest */
 (function(){
 const BG={
  park:{n:'Park',bg:'linear-gradient(#bfe6ff 60%,#8fd16a 60%)',d:'🌳 ☁️ 🌼'},
@@ -16,7 +16,7 @@ const BG={
 };
 const CH=['🧒','👧','👦','👩','👨','👵','🐱','🐶','🐰','🦊','🐻','🐼','🐸','🦁','🐵','🦄','🐉','🤖','👽','👻','🦸','🧙','🧚','👸','🤴','🧜','🦖','🐧','🐢','🐝'];
 const WORDS1=['I','you','we','the','a','is','can','see','like','go','look','come','play','help','my','me','it','to','and','big','fun','yes','no','here','what','where','said','!','?','.'];
-const PLAN4=['Beginning: who is in the story and where are they?','Something happens — a problem or a surprise!','The characters try to fix it.','It gets harder or funnier…','The big moment!','The ending: how is it solved? What did they learn?'];
+const PLAN4=['Beginning: who is in the story and where are they?','Something happens, a problem or a surprise!','The characters try to fix it.','It gets harder or funnier…','The big moment!','The ending: how is it solved? What did they learn?'];
 let ctx,root,C,cur=0,tab='scene',slot=0,focus=null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newPanel=()=>({bg:'park',ch:[null,null,null],fl:[false,false,false],sp:['','',''],cap:''});
@@ -43,12 +43,12 @@ function edit(){const p=C.panels[cur],g1=ctx.grade<=1;
  ${panelHtml(p,true)}
  <div class="seg cm-tabs">${[['scene','🏞️ Scene'],['chars','🧒 Characters'],['words','💬 Words']].map(([v,l])=>`<button data-tab="${v}" class="${tab===v?'on':''}">${l}</button>`).join('')}</div>
  <div class="card prog">${tab==='scene'?`<div class="cm-pick">${Object.entries(BG).map(([k,b])=>`<button class="cm-bg ${p.bg===k?'on':''}" data-bg="${k}" style="background:${b.bg}"><span>${b.d.split(' ')[0]}</span><small>${b.n}</small></button>`).join('')}</div>`
-  :tab==='chars'?`<div class="seg">${['Left','Middle','Right'].map((l,i)=>`<button data-sl="${i}" class="${slot===i?'on':''}">${l} ${p.ch[i]||'—'}</button>`).join('')}</div>
+  :tab==='chars'?`<div class="seg">${['Left','Middle','Right'].map((l,i)=>`<button data-sl="${i}" class="${slot===i?'on':''}">${l} ${p.ch[i]||'-'}</button>`).join('')}</div>
    <div class="cm-chars"><button class="cm-c" data-c="">🚫</button>${CH.map(c=>`<button class="cm-c ${p.ch[slot]===c?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
    ${p.ch[slot]?`<div class="row"><button class="btn ghost" id="cflip">↔️ Turn around</button></div>`:''}`
   :`${p.ch.map((c,i)=>c?`<label class="field"><span>${c} says…</span><input class="cm-in" data-w="${i}" maxlength="70" value="${esc(p.sp[i])}" placeholder="${g1?'Tap words below or type':'Type what they say'}"></label>`:'').join('')||'<p class="note">Add a character first, then give them words.</p>'}
    <label class="field"><span>📜 Caption box (the narrator)</span><input class="cm-in" data-w="cap" maxlength="80" value="${esc(p.cap)}" placeholder="${g1?'One day…':'Meanwhile, at the castle…'}"></label>
-   ${g1?`<p class="note">Word bank — tap a word to add it:</p><div class="cm-bank">${WORDS1.map(w=>`<button class="cm-wd" data-add="${esc(w)}">${esc(w)}</button>`).join('')}</div>`:''}`}
+   ${g1?`<p class="note">Word bank, tap a word to add it:</p><div class="cm-bank">${WORDS1.map(w=>`<button class="cm-wd" data-add="${esc(w)}">${esc(w)}</button>`).join('')}</div>`:''}`}
  </div>
  <div class="row"><button class="btn ghost" id="cdel" ${C.panels.length<=1?'disabled':''}>🗑️ Remove panel ${cur+1}</button><button class="btn" id="cfin">✅ Finish my comic</button></div>
  <p class="note" id="cmsg" style="text-align:center"></p>`;
@@ -79,9 +79,9 @@ function finish(){const g1=ctx.grade<=1,msg=t=>{root.querySelector('#cmsg').text
  const tips=[];const all=C.panels.flatMap(p=>[p.cap,...p.sp]).filter(s=>s.trim());
  if(all.some(s=>/^[a-z]/.test(s.trim())))tips.push('Start sentences with a capital letter.');
  if(all.some(s=>!/[.!?…"]$/.test(s.trim())))tips.push('End sentences with . ! or ?');
- if(!g1&&all.join(' ').split(/\s+/).length<25)tips.push('Try adding more detail — '+ctx.name+"'s comics can have 25+ words.");
+ if(!g1&&all.join(' ').split(/\s+/).length<25)tips.push('Try adding more detail, '+ctx.name+"'s comics can have 25+ words.");
  const ov=document.createElement('div');ov.className='ov gq';
- ov.innerHTML=`<div class="card" role="dialog"><div style="font-size:56px">🎉</div><h3>Ready to publish?</h3>${tips.length?`<p class="gr">✏️ Editor tips:</p>${tips.map(t=>`<p class="gr">• ${esc(t)}</p>`).join('')}<p class="note">You can fix these first, or publish now.</p>`:'<p class="gr">✨ Great writing — capitals and punctuation look good!</p>'}
+ ov.innerHTML=`<div class="card" role="dialog"><div style="font-size:56px">🎉</div><h3>Ready to publish?</h3>${tips.length?`<p class="gr">✏️ Editor tips:</p>${tips.map(t=>`<p class="gr">• ${esc(t)}</p>`).join('')}<p class="note">You can fix these first, or publish now.</p>`:'<p class="gr">✨ Great writing, capitals and punctuation look good!</p>'}
  <div class="row"><button class="btn ghost" id="cfix">Fix it</button><button class="btn" id="cpub">📖 Publish</button></div></div>`;
  document.body.appendChild(ov);
  ov.querySelector('#cfix').onclick=()=>ov.remove();

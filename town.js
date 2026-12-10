@@ -1,4 +1,4 @@
-/* My Little Town — 2D money & planning game for After-School Quest */
+/* My Little Town, 2D money & planning game for After-School Quest */
 (function(){
 const N=7;
 const B={
@@ -22,7 +22,7 @@ const GOALS=[
  {id:'school',t:'Build a school',f:s=>s.cnt.school>=1},
  {id:'p40',t:'Reach 40 people',f:s=>s.people>=40},
  {id:'bank',t:'Open a bank',f:s=>s.cnt.bank>=1},
- {id:'p60',t:'Reach 60 people — a real town!',f:s=>s.people>=60}
+ {id:'p60',t:'Reach 60 people, a real town!',f:s=>s.people>=60}
 ];
 let ctx,T,sel=null,root;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -56,7 +56,7 @@ function draw(){const s=stats(),lv=level();
  root.querySelectorAll('[data-i]').forEach(c=>c.onclick=()=>tap(+c.dataset.i));
  root.querySelector('#tend').onclick=endDay}
 function goalHtml(s){const open=GOALS.filter(g=>!T.goals.includes(g.id)).slice(0,3);const done=T.goals.length;
- return`<p class="note">${done} of ${GOALS.length} done · finishing a goal can earn stars (up to 3 a day)</p>${open.map(g=>`<p class="gr" style="margin:6px 0">⬜ ${esc(g.t)}</p>`).join('')}${!open.length?'<p class="gr">🏆 Every goal done — you are a super mayor!</p>':''}`}
+ return`<p class="note">${done} of ${GOALS.length} done · finishing a goal can earn stars (up to 3 a day)</p>${open.map(g=>`<p class="gr" style="margin:6px 0">⬜ ${esc(g.t)}</p>`).join('')}${!open.length?'<p class="gr">🏆 Every goal done, you are a super mayor!</p>':''}`}
 function tap(i){const b=T.grid[i];
  if(b){info(i);return}
  if(!sel){tip('Pick a building first.');return}
@@ -82,7 +82,7 @@ function question(s){const g1=ctx.grade<=1;const sh=s.shops;
  const per=10+rnd(4)*10,n=2+rnd(4),have=Math.max(T.coins,per*n+rnd(30));
  return ctx.mc({prompt:`A park costs ${per} coins. You want to build ${n} parks. You have ${have} coins. How many coins will be left?`,answer:have-per*n,wrong:[have-per,have-per*n+per,have+per*n,have-per*n-10].filter(x=>x>=0),explain:`${n} × ${per} = ${per*n}. ${have} − ${per*n} = ${have-per*n}.`})}
 function endDay(){const s=stats();
- if(!s.people&&!s.shops.length){tip('Build a house first — people pay taxes!');ctx.say('Build a house first. People pay taxes!');return}
+ if(!s.people&&!s.shops.length){tip('Build a house first, people pay taxes!');ctx.say('Build a house first. People pay taxes!');return}
  ctx.question(question(s),'🏛️ Mayor\'s math',ok=>{
   const bonus=ok?Math.max(2,Math.round(Math.max(s.profit,0)*0.2)):0;
   const before=T.coins;T.coins=Math.max(0,T.coins+s.profit+bonus);

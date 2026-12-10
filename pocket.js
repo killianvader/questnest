@@ -1,4 +1,4 @@
-/* Pocket Money — money skills for After-School Quest */
+/* Pocket Money, money skills for After-School Quest */
 (function(){
 let ctx,P,root;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,11 +19,11 @@ const LESSONS=[
 ['🎁','Giving','Giving some money to help others is part of being good with money.'],
 ['🧮','Budgets','A budget is a plan for your money: how much you will save, spend and give before you spend it.']];
 const EVENTS=[
-{t:'🛞 Your bike tire is flat! A new tube costs $4.00.',q:'Is this a need or a want?',o:[['Need — I use my bike to get around',1,'Good thinking! Fixing what you use is a need.',-400,'spend']],o2:['Want',0,'Fixing something you really use is a need, not a want.']},
+{t:'🛞 Your bike tire is flat! A new tube costs $4.00.',q:'Is this a need or a want?',o:[['Need, I use my bike to get around',1,'Good thinking! Fixing what you use is a need.',-400,'spend']],o2:['Want',0,'Fixing something you really use is a need, not a want.']},
 {t:'🧸 A toy you saw on TV costs $8.00. The ad says "Everyone has one!"',q:'What do you do?',o:[['Wait a week and see if I still want it',1,'Great choice! Ads try to make you buy fast. Waiting helps you decide.',0]],o2:['Buy it right now',0,'Ads are made to rush you. Waiting a week usually stops impulse buys.']},
-{t:'🌧️ Your neighbour asks you to rake leaves for $3.00.',q:'Do you take the job?',o:[['Yes — earning money takes work',1,'You earned $3.00! Money comes from doing work.',300,'spend']],o2:['No thanks',0,'That is okay — but earning by helping is a great way to get money.']},
+{t:'🌧️ Your neighbour asks you to rake leaves for $3.00.',q:'Do you take the job?',o:[['Yes, earning money takes work',1,'You earned $3.00! Money comes from doing work.',300,'spend']],o2:['No thanks',0,'That is okay, but earning by helping is a great way to get money.']},
 {t:'🎂 Grandma gives you $20.00 for your birthday!',q:'What is the smartest plan?',o:[['Split it: save some, spend some, give some',1,'Perfect! $10 saved, $8 to spend, $2 to give.',0,'bday']],o2:['Spend it all today',0,'Splitting gift money helps you reach your big goal faster.']},
-{t:'📱 A message says: "You WON $1,000! Send $5 to claim it!"',q:'What should you do?',o:[['Ignore it and tell a grown-up',1,'Yes! That is a scam. Real prizes never ask you to pay first.',0]],o2:['Send the $5',0,'That was a scam — real prizes never ask you to pay. Always tell a grown-up.']},
+{t:'📱 A message says: "You WON $1,000! Send $5 to claim it!"',q:'What should you do?',o:[['Ignore it and tell a grown-up',1,'Yes! That is a scam. Real prizes never ask you to pay first.',0]],o2:['Send the $5',0,'That was a scam, real prizes never ask you to pay. Always tell a grown-up.']},
 {t:'🍪 The school bake sale is raising money for the animal shelter.',q:'You have money in your Give jar. Do you donate?',o:[['Yes, give $1.00 from my Give jar',1,'Kind choice! Giving helps your community.',-100,'give']],o2:['Not this time',0,'That is okay. Your Give jar will be ready next time.']},
 {t:'🛒 Juice: 1 box for 90¢, or a 4-pack for $3.20.',q:'Which is the better deal per box?',o:[['The 4-pack (80¢ each)',1,'Right! $3.20 ÷ 4 = 80¢ each, cheaper than 90¢.',0]],o2:['1 box for 90¢',0,'The 4-pack is 80¢ a box ($3.20 ÷ 4), so it is cheaper per box.']},
 {t:'🎮 Your friend wants to borrow $5.00 and promises to pay you back next week.',q:'What is wise?',o:[['Only lend what I could live without, and ask a grown-up',1,'Smart! Only lend money you would be okay not getting back.',0]],o2:['Lend all my savings',0,'Never lend money you need. Only lend what you could manage without.']}];
@@ -144,7 +144,7 @@ function payToy(){const t=pick(TOYS),L=(P.coinRight||0)<10?1:2;const price=L===1
   root.querySelector('#pu').onclick=()=>{paid.pop();draw()};
   root.querySelector('#pd').onclick=()=>{const s=paid.reduce((a,b)=>a+b,0);if(s===price){P.coinRight=(P.coinRight||0)+1;save();ctx.right();ctx.sfx('win');ctx.say(`Perfect! You paid exactly ${price} cents for the ${t[1]}!`);
     root.innerHTML=`<div class="done card"><div style="font-size:90px">${t[0]}</div><h2>You bought the ${esc(t[1])}!</h2><p class="gr">${paid.length} coins = ${price}¢</p><div class="row"><button class="btn" id="pn">Buy another</button><button class="btn ghost" id="ph">Coin Shop</button></div></div>`;root.querySelector('#pn').onclick=payToy;root.querySelector('#ph').onclick=coinHome}
-   else{ctx.sfx('no');const m=s<price?`That's ${s}¢. You need ${price-s}¢ more.`:`That's ${s}¢ — too much! Take some back.`;ctx.say(m);draw(m)}}};
+   else{ctx.sfx('no');const m=s<price?`That's ${s}¢. You need ${price-s}¢ more.`:`That's ${s}¢, too much! Take some back.`;ctx.say(m);draw(m)}}};
  ctx.say(`The ${t[1]} costs ${price} cents. Tap coins to pay.`);draw()}
 window.PocketMoney={start(c){ctx=c;P=ctx.load()||fresh();root=document.getElementById('app');home()},stop(){}};
 })();

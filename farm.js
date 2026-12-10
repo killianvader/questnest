@@ -1,4 +1,4 @@
-/* The Farm — 2D growing & selling game for After-School Quest */
+/* The Farm, 2D growing & selling game for After-School Quest */
 (function(){
 const NP=12;
 const C={
@@ -10,7 +10,7 @@ const C={
  pumpkin:{e:'🎃',n:'Pumpkin',seed:20,days:5,sell:50,min:4}
 };
 const A={chicken:{e:'🐔',n:'Chicken',cost:50,feed:1,makes:'egg',pe:'🥚',pn:'egg',price:3,min:2},cow:{e:'🐄',n:'Cow',cost:120,feed:3,makes:'milk',pe:'🥛',pn:'milk',price:9,min:4}};
-const TIPS=['Plants make their own food from sunlight, water and air. That is called photosynthesis.','Roots drink water from the soil and hold the plant in place.','Bees carry pollen from flower to flower, which helps plants make fruit and seeds.','A seed has a tiny baby plant and a packed lunch of food inside it.','Pumpkins are really fruits, because they have seeds inside!','Sunflowers turn to face the sun when they are young.','Worms help farms by making tunnels that let air and water into the soil.','Leaves are green because of something called chlorophyll.','Corn is a kind of grass. Each strand of corn silk becomes one kernel.','Chickens lay about one egg a day.','Strawberries wear their seeds on the outside — about 200 of them!','Farmers rotate crops, planting different ones each year, to keep the soil healthy.'];
+const TIPS=['Plants make their own food from sunlight, water and air. That is called photosynthesis.','Roots drink water from the soil and hold the plant in place.','Bees carry pollen from flower to flower, which helps plants make fruit and seeds.','A seed has a tiny baby plant and a packed lunch of food inside it.','Pumpkins are really fruits, because they have seeds inside!','Sunflowers turn to face the sun when they are young.','Worms help farms by making tunnels that let air and water into the soil.','Leaves are green because of something called chlorophyll.','Corn is a kind of grass. Each strand of corn silk becomes one kernel.','Chickens lay about one egg a day.','Strawberries wear their seeds on the outside, about 200 of them!','Farmers rotate crops, planting different ones each year, to keep the soil healthy.'];
 const GOALS=[
  {id:'plant',t:'Plant your first seed',f:F=>F.planted>=1},
  {id:'h1',t:'Harvest your first crop',f:F=>F.harvested>=1},
@@ -23,7 +23,7 @@ const GOALS=[
  {id:'h30',t:'Harvest 30 crops',f:F=>F.harvested>=30},
  {id:'pump',t:'Grow a pumpkin',f:F=>(F.kinds||{}).pumpkin},
  {id:'cow',t:'Buy a cow',f:F=>F.animals.cow>=1},
- {id:'c500',t:'Save 500 coins — a top farmer!',f:F=>F.coins>=500}
+ {id:'c500',t:'Save 500 coins, a top farmer!',f:F=>F.coins>=500}
 ];
 let ctx,F,tool=null,root;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -62,7 +62,7 @@ function draw(){const lv=level(),bc=barnCount();
  root.querySelector('#fend').onclick=endDay;
  const sb=root.querySelector('#fsell');if(sb)sb.onclick=sell}
 function goalHtml(){const open=GOALS.filter(g=>!F.goals.includes(g.id)).slice(0,3);
- return`<p class="note">${F.goals.length} of ${GOALS.length} done · finishing a goal can earn stars (up to 3 a day)</p>${open.map(g=>`<p class="gr" style="margin:6px 0">⬜ ${esc(g.t)}</p>`).join('')}${!open.length?'<p class="gr">🏆 Every goal done — you are a super farmer!</p>':''}`}
+ return`<p class="note">${F.goals.length} of ${GOALS.length} done · finishing a goal can earn stars (up to 3 a day)</p>${open.map(g=>`<p class="gr" style="margin:6px 0">⬜ ${esc(g.t)}</p>`).join('')}${!open.length?'<p class="gr">🏆 Every goal done, you are a super farmer!</p>':''}`}
 function tip(t){const e=root.querySelector('#ftip');if(e)e.textContent=t}
 function tap(i){const p=F.plots[i];
  if(p.c&&ready(p)){harvest(i);return}
@@ -103,7 +103,7 @@ function endDay(){if(!F.planted&&!F.animals.chicken){tip('Plant some seeds first
   const ov=document.createElement('div');ov.className='ov gq';
   ov.innerHTML=`<div class="card" role="dialog"><h3>☀️ Good morning, farmer!</h3>
    <div class="tw-r"><span>🌱 Plants that grew</span><b>${grew}</b></div>${dry?`<div class="tw-r"><span>🥵 Too dry to grow</span><b>${dry}</b></div>`:''}${made.length?`<div class="tw-r"><span>🐾 Animals</span><b>${made.join(' ')}</b></div>`:''}${feed?`<div class="tw-r"><span>🌾 Animal feed</span><b>−${feed}</b></div>`:''}${bonus?`<div class="tw-r"><span>⭐ Quiz bonus</span><b>+${bonus}</b></div>`:''}
-   ${F.rain?'<p class="gr">🌧️ It rained last night — every plant is watered today!</p>':''}
+   ${F.rain?'<p class="gr">🌧️ It rained last night, every plant is watered today!</p>':''}
    <p class="gr" style="background:#fff7e0;border-radius:12px;padding:10px;color:#2a2340">💡 ${esc(TIPS[(F.day+rnd(3))%TIPS.length])}</p>
    <div class="row"><button class="btn" id="fok">Back to the farm ▶</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('#fok').onclick=()=>ov.remove()})}

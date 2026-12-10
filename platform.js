@@ -80,15 +80,15 @@
   }
 
   /* ---------- sign-in & family screens ---------- */
-  const css = `.qa{position:fixed;inset:0;z-index:999;overflow:auto;background:#fff7e0;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;font-family:Nunito,system-ui,sans-serif;color:#2a2340}
+  const css = `.qa{color-scheme:light;position:fixed;inset:0;z-index:999;overflow:auto;background:#fff7e0;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;font-family:Nunito,system-ui,sans-serif;color:#2a2340}
   .qa .qa-box{width:100%;max-width:420px;background:#fff;border-radius:24px;padding:22px;box-shadow:0 8px 0 #f1e3c6,0 10px 30px rgba(0,0,0,.08);margin-top:10px}
   .qa img.qa-lg{display:block;width:240px;max-width:70%;margin:0 auto 6px}.qa h2{color:#2a2340;font-family:Fredoka,sans-serif;margin:6px 0 4px;text-align:center}
   .qa p{margin:6px 0;line-height:1.4}.qa .qa-note{color:#7a6f8a;font-size:14px;text-align:center}
-  .qa label{display:block;font-weight:800;font-size:14px;margin:12px 0 4px}.qa input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px 14px;border-radius:14px;border:2px solid #f1e3c6}
+  .qa label{display:block;font-weight:800;font-size:14px;margin:12px 0 4px}.qa input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px 14px;border-radius:14px;border:2px solid #f1e3c6;background:#fff;color:#2a2340}
   .qa button{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:999px;padding:12px 18px;cursor:pointer}
   .qa .qa-pri{width:100%;margin-top:16px;background:#3d6bff;color:#fff;box-shadow:0 4px 0 #2747b8}.qa .qa-lnk{background:none;color:#3d6bff;padding:8px;width:100%}
   .qa .qa-err{color:#c62828;text-align:center;min-height:1.2em;font-weight:700}.qa .qa-ok{color:#2e7d32;text-align:center;font-weight:700}
-  .qa .qa-tabs{display:flex;gap:6px;background:#fff4d6;border-radius:999px;padding:4px;margin:12px 0}.qa .qa-tabs button{flex:1;padding:9px;background:none}.qa .qa-tabs button.on{background:#fff;color:#2a2340;box-shadow:0 2px 0 #f1e3c6}.qa .qa-tabs button{color:#7a6f8a}.qa .qa-box{outline:none;border:0}
+  .qa .qa-tabs{display:flex;gap:6px;background:#fff4d6;border-radius:999px;padding:4px;margin:12px 0}.qa .qa-tabs button{flex:1;padding:9px 6px;background:none;white-space:nowrap;font-size:16px}.qa .qa-tabs button.on{background:#fff;color:#2a2340;box-shadow:0 2px 0 #f1e3c6}.qa .qa-tabs button{color:#7a6f8a}.qa .qa-box{outline:none;border:0}
   .qa .qa-legal{font-size:12px;color:#7a6f8a;text-align:center;margin-top:14px}.qa .qa-legal a{color:#7a6f8a}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   let root = null;
@@ -102,7 +102,7 @@
     ${mode !== 'reset' ? `<div class="qa-tabs"><button data-m="in" class="${mode === 'in' ? 'on' : ''}">Sign in</button><button data-m="up" class="${mode === 'up' ? 'on' : ''}">Create account</button></div>` : ''}
     <form id="af"><label>Email</label><input id="ae" type="email" autocomplete="email" required>
     ${mode !== 'reset' ? `<label>Password</label><input id="ap" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="8" required>` : ''}
-    ${mode === 'up' ? `<p class="qa-note" style="text-align:left;margin-top:12px"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;margin:0"><input type="checkbox" id="aa" required style="width:auto;margin-top:3px"> I am a parent or guardian aged 18 or over, and I agree to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</label></p>` : ''}
+    ${mode === 'up' ? `<p class="qa-note" style="text-align:left;margin-top:12px"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;margin:0"><input type="checkbox" id="aa" required style="width:22px;height:22px;flex:none;margin-top:1px"><span style="flex:1;min-width:0">I am a parent or guardian aged 18 or over, and I agree to the <a href="terms.html" target="_blank">Terms</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span></label></p>` : ''}
     <button class="qa-pri" type="submit">${mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send reset link'}</button></form>
     <p class="qa-err" id="am">${esc(msg)}</p>
     ${mode === 'in' ? '<button class="qa-lnk" id="afg">Forgot password?</button>' : mode === 'reset' ? '<button class="qa-lnk" id="abk">Back to sign in</button>' : ''}`);
@@ -130,7 +130,7 @@
   function familyScreen(msg = '') {
     screen(`<h2>Set up your family</h2><p class="qa-note">Signed in as ${esc(QN.user.email)}</p>
     <form id="cf"><label>Create a new family</label><input id="cn" maxlength="60" placeholder="e.g. The Osuorah Family" required><button class="qa-pri">Create my family</button></form>
-    <p class="qa-note" style="margin-top:18px">— or —</p>
+    <p class="qa-note" style="margin-top:18px">or</p>
     <form id="jf"><label>Join your partner's family</label><input id="jc" maxlength="12" placeholder="Invite code, e.g. 7F3K9QX2" style="text-transform:uppercase" required><button class="qa-pri" style="background:#ff7a59;box-shadow:0 4px 0 #c4583d">Join with code</button></form>
     <p class="qa-err" id="fm">${esc(msg)}</p><button class="qa-lnk" id="so">Sign out</button>`);
     $q('#cf').onsubmit = async e => { e.preventDefault(); const { data, error } = await sb.rpc('create_family', { fname: $q('#cn').value }); if (error) { $q('#fm').textContent = error.message; return } setFamily(data); boot() };
