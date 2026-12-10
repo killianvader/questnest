@@ -348,6 +348,37 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;b
 :root[data-theme=dark] .msg .note,:root[data-theme=dark] .chat .note{color:#bdb3dc}
 [style*="background:#f"] a{color:#2347c9}
 :root[data-theme=dark] .qr{color:var(--ink)}
+
+/* same dark-mode fixes when the phone itself is in dark mode */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme=light]) .cd.gold,:root:not([data-theme=light]) .cd.met,:root:not([data-theme=light]) .cd.low{color:#2a2340}
+:root:not([data-theme=light]) .qi-b{background:#303030}
+:root:not([data-theme=light]) .qi-tip{background:#303030}
+:root:not([data-theme=light]) .qi-knob{background:#303030}
+:root:not([data-theme=light]) .qi-jump{background:#4d3f1d}
+:root:not([data-theme=light]) .qi-opt{background:#303030}
+:root:not([data-theme=light]) .tw-c{background:#334327}
+:root:not([data-theme=light]) .tw-c.b{background:#344327}
+:root:not([data-theme=light]) .tw-b{background:#303030;border-color:#6a5a38}
+:root:not([data-theme=light]) .tw-b.on{background:#1d2b4d}
+:root:not([data-theme=light]) .fm-p.rd{background:#354327}
+:root:not([data-theme=light]) .cm-th>span{background:#303030}
+:root:not([data-theme=light]) .cm-plan{background:#1d2b4d}
+:root:not([data-theme=light]) .cm-c{background:#303030;border-color:#6a5a38}
+:root:not([data-theme=light]) .cm-c.on{background:#1d2b4d}
+:root:not([data-theme=light]) .cm-wd{background:#303030;border-color:#6a5a38}
+:root:not([data-theme=light]) .calhol{background:#4d411d}
+:root:not([data-theme=light]) .calw{background:#1d344d}
+:root:not([data-theme=light]) .chat{background:#1f1a35}
+:root:not([data-theme=light]) .msg{background:#322a55;border-color:#4a3f78}
+:root:not([data-theme=light]) .msg.me{background:#1d2b4d;border-color:#283e7a}
+:root:not([data-theme=light]) .rx{background:#4d401d}
+:root:not([data-theme=light]) .rxpop{background:#303030;border-color:#515151}
+:root:not([data-theme=light]) .qr{background:#322a55;border-color:#4a3f78}
+:root:not([data-theme=light]) .micb.on{background:#4d1d1d}
+:root:not([data-theme=light]) .msg .note,:root:not([data-theme=light]) .chat .note{color:#bdb3dc}
+:root:not([data-theme=light]) .qr{color:var(--ink)}
+}
 </style>
 <style>
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(fonts/fredoka-latin-500-normal.woff2) format('woff2')}
