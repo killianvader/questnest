@@ -1525,9 +1525,10 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
  <div id="pbody">${body}</div>`;
  const P=sel=>document.querySelectorAll(sel);
  $('#back').onclick=home;
- P('[data-tab]').forEach(b=>b.onclick=()=>{PC.tab=b.dataset.tab;parent()});
+ {const tb=document.querySelector('.tabs');if(tb){if(PC.tabScroll!=null)tb.scrollLeft=PC.tabScroll;const on=tb.querySelector('.on');if(on){const l=on.offsetLeft-tb.offsetLeft,r=l+on.offsetWidth;if(l<tb.scrollLeft||r>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=Math.max(0,l-(tb.clientWidth-on.offsetWidth)/2)}tb.onscroll=()=>{PC.tabScroll=tb.scrollLeft}}}
+ P('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='calendar'&&PC.tab!=='calendar')PC.prevTab=PC.tab;const tb=document.querySelector('.tabs');if(tb)PC.tabScroll=tb.scrollLeft;PC.tab=b.dataset.tab;parent()});
  P('[data-kid]').forEach(b=>b.onclick=()=>{PC.k=b.dataset.kid;parent()});
- if($('#gobk'))$('#gobk').onclick=e=>{e.preventDefault();PC.tab='settings';parent()};if(PC.tab==='calendar'){CAL.f='all';calView(null,true,()=>{PC.tab='requests';parent()});return}if(PC.tab==='requests')bindRequests();if(PC.tab==='activity')bindActivity();if(PC.tab==='chat')bindChat('p:'+(WHO||'Parent'),WHO||'Parent',true,parent);
+ if($('#gobk'))$('#gobk').onclick=e=>{e.preventDefault();PC.tab='settings';parent()};if(PC.tab==='calendar'){CAL.f='all';calView(null,true,()=>{PC.tab=PC.prevTab&&PC.prevTab!=='calendar'?PC.prevTab:'requests';parent()});return}if(PC.tab==='requests')bindRequests();if(PC.tab==='activity')bindActivity();if(PC.tab==='chat')bindChat('p:'+(WHO||'Parent'),WHO||'Parent',true,parent);
  P('[data-rg]').forEach(b=>b.onclick=()=>{PC.range=b.dataset.rg;PC.off=0;parent()});
  P('[data-off]').forEach(b=>b.onclick=()=>{PC.off=+b.dataset.off;parent()});
  if($('#pgb'))$('#pgb').onclick=()=>{PC.off++;parent()};if($('#pgf'))$('#pgf').onclick=()=>{PC.off=Math.max(0,PC.off-1);parent()};
