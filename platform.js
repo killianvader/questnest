@@ -2,6 +2,9 @@
    the same storage / AI interface it had inside Claude, backed by Supabase. */
 (function () {
   const CFG = window.QN_CONFIG;
+  const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let RECOVERY = HASH.get('type') === 'recovery' || /[?&]reset=1/.test(location.search) && HASH.has('access_token');
+  const LINK_ERR = HASH.get('error_code') || HASH.get('error') || '';
   const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true } });
   const QN = (window.QN = { sb, fid: null, family: null, user: null, role: null });
   const DEV = (() => { try { let d = localStorage.getItem('qnDev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('qnDev', d) } return d } catch (e) { return 'dev' } })();
@@ -117,8 +120,11 @@
   }
 
   function newPasswordScreen() {
-    screen(`<h2>Set a new password</h2><form id="nf"><label>New password</label><input id="np" type="password" minlength="8" autocomplete="new-password" required><button class="qa-pri">Save password</button></form><p class="qa-err" id="nm"></p>`);
-    $q('#nf').onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: $q('#np').value }); if (error) { $q('#nm').textContent = error.message; return } history.replaceState(null, '', '/'); boot() };
+    screen(`<h2>Set a new password</h2><p class="qa-note">${QN.user && QN.user.email ? 'For ' + esc(QN.user.email) + '. ' : ''}At least 8 characters.</p><form id="nf"><label>New password</label><input id="np" type="password" minlength="8" autocomplete="new-password" required><label>Type it again</label><input id="np2" type="password" minlength="8" autocomplete="new-password" required><button class="qa-pri">Save password</button></form><p class="qa-err" id="nm"></p>`);
+    $q('#nf').onsubmit = async e => { e.preventDefault(); const pw = $q('#np').value, pw2 = $q('#np2').value; if (pw.length < 8) { $q('#nm').textContent = 'Use at least 8 characters.'; return } if (pw !== pw2) { $q('#nm').textContent = 'The two passwords do not match.'; return }
+      $q('#nf button').disabled = true; const { error } = await sb.auth.updateUser({ password: pw }); $q('#nf button').disabled = false;
+      if (error) { $q('#nm').textContent = /same|different/i.test(error.message) ? 'That is your current password. Choose a new one.' : /session|expired|jwt/i.test(error.message) ? 'This reset link has expired. Go back and ask for a new one.' : error.message; return }
+      RECOVERY = false; history.replaceState(null, '', '/'); if (started) { closeScreens(); return } boot() };
   }
 
   function familyScreen(msg = '') {
@@ -145,15 +151,16 @@
     familyName: () => QN.family && QN.family.name,
     async invite() { const { data, error } = await sb.rpc('create_invite', { fid: QN.fid }); if (error) throw error; return data },
     signOut,
+    async setPassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error },
     async deleteAccount() { const { error } = await sb.rpc('delete_my_account'); if (error) throw error; await signOut() }
   };
 
   let started = false;
   async function boot() {
-    if (new URLSearchParams(location.search).get('reset') && location.hash.includes('access_token')) { /* handled by recovery event */ }
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) { authScreen('in'); return }
+    if (!session) { authScreen('in'); if (LINK_ERR) { const m = $q('#am'); if (m) { m.className = 'qa-err'; m.textContent = 'That email link has expired or was already used. Tap “Forgot password?” to get a new one.' } } return }
     QN.user = session.user;
+    if (RECOVERY) { newPasswordScreen(); return }
     const { data: mem, error } = await sb.from('family_members').select('family_id,role,families(name)').eq('user_id', session.user.id);
     if (error) { screen(`<h2>Can't connect</h2><p class="qa-note">Check your internet connection and try again.</p><button class="qa-pri" onclick="location.reload()">Try again</button>`); return }
     if (!mem || !mem.length) { familyScreen(); return }
@@ -164,6 +171,6 @@
     installBridge();
     const s = document.createElement('script'); s.src = 'app.js?v=' + (window.QN_VERSION || '1'); document.body.appendChild(s);
   }
-  sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') newPasswordScreen(); if (ev === 'SIGNED_OUT' && started) location.reload() });
+  sb.auth.onAuthStateChange((ev, ses) => { if (ev === 'PASSWORD_RECOVERY') { RECOVERY = true; if (ses) QN.user = ses.user; newPasswordScreen() } if (ev === 'SIGNED_OUT' && started) location.reload() });
   boot();
 })();
