@@ -155,6 +155,32 @@
     async deleteAccount() { const { error } = await sb.rpc('delete_my_account'); if (error) throw error; await signOut() }
   };
 
+
+  /* ---------- phone notifications (Web Push) ---------- */
+  const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)) };
+  const swReg = () => ('serviceWorker' in navigator) ? navigator.serviceWorker.register('/sw.js').catch(() => null) : Promise.resolve(null);
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  async function fn(body) { const { data, error } = await sb.functions.invoke('push', { body: Object.assign({ family_id: QN.fid, device: DEV }, body) }); if (error) throw error; return data }
+  QN.push = {
+    supported: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+    needsHomeScreen: () => isIOS && !standalone(),
+    permission: () => ('Notification' in window) ? Notification.permission : 'unsupported',
+    async status() { try { const r = await swReg(); const s = r && await r.pushManager.getSubscription(); if (!s) return false; const d = await fn({ action: 'status', endpoint: s.endpoint }); return !!(d && d.on) } catch (e) { return false } },
+    async enable(label) {
+      const r = await swReg(); if (!r) throw new Error('unsupported');
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('denied');
+      const { key } = await fn({ action: 'key' });
+      let s = await r.pushManager.getSubscription();
+      if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+      await fn({ action: 'sub', sub: s.toJSON(), label: label || '' }); return true
+    },
+    async disable() { const r = await swReg(); const s = r && await r.pushManager.getSubscription(); if (s) { try { await fn({ action: 'unsub', endpoint: s.endpoint }) } catch (e) { } await s.unsubscribe() } return true },
+    async test() { return fn({ action: 'send', title: 'QuestNest test 🔔', body: 'Notifications are working on your devices.', tag: 'test', device: 'test-' + DEV }) }
+  };
+  const lastSent = {};
+  QN.notify = ({ title, body, tag }) => { if (!QN.fid) return; const t = tag || 'qn'; if (Date.now() - (lastSent[t] || 0) < 15000) return; lastSent[t] = Date.now(); fn({ action: 'send', title, body, tag: t }).catch(() => { }) };
+  if ('serviceWorker' in navigator) { swReg(); navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.qn === 'open-requests' && window.QNOpenRequests) window.QNOpenRequests() }) }
   let started = false;
   async function boot() {
     const { data: { session } } = await sb.auth.getSession();
