@@ -605,33 +605,85 @@ function home(){WHO='';stopPlay();VIEW=home;clearInterval(timerI);kid=null;docum
  ${reqBanner()}${tvStatus()}`;
  document.querySelectorAll('.kidc').forEach(b=>b.onclick=()=>openKid(b.dataset.k));$('#par').onclick=parentGate;if($('#reqban'))$('#reqban').onclick=()=>askPin('Parent corner',()=>{PC.tab=pendingRequests().length?'requests':unreadActivity().length?'activity':'chat';parent()});$('#syncb').onclick=syncHelp}
 function syncHelp(){const msg={synced:'Everything on this device is shared with your other devices. Changes show up on the others within a few seconds.',syncing:'Sending your latest changes to your other devices.',connecting:'Connecting to your shared family data…',slow:'Still trying to reach your shared family data. Check the internet connection, changes are saved on this device and will sync when it connects.',offline:'Can\'t reach the shared data right now. Changes are saved on this device and will sync when the connection is back.',readonly:'You can see the shared data but not change it. Sign out and sign in again.',full:'The family storage is full. Contact QuestNest support.',local:'This device isn\'t syncing: changes stay on this device only. Check the internet connection, then close and reopen QuestNest. If it continues, sign out and sign in again.'}[SY.state]||'';const ov=overlay(`<h3>${esc(syncLabel())}</h3><p class="gr">${esc(msg)}</p><p class="note">Details: ${esc(SY.diag||'')} · AI helper (stories & photos) ${SY.sampleOk?'available':'not available on this device'} · app v36</p><div class="row">${SY.db?'':'<button class="btn ghost" id="shr">Try again</button>'}<button class="btn" id="shx">OK</button></div>`);ov.querySelector('#shx').onclick=()=>ov.remove();const r=ov.querySelector('#shr');if(r)r.onclick=()=>{ov.remove();connectSync()}}
+const KTAB={},KGOAL={};
+function nextStepHtml(k,D,nextI,locked,full,qn){const w=stepReqOf(k);
+ if(nextI>=0){const st=STEPS[nextI];if(st[0]==='learn'&&!locked)return`<button class="card nextc" id="nextgo"><span class="ni">⭐</span><span><small>Next</small><b>Pick a learning quest</b></span><span>▼</span></button>`;
+  if(st[0]==='learn'&&locked)return'';const wait=w&&w.s===st[0]&&!w.ans;
+  return`<button class="card nextc" id="nextgo" data-i="${nextI}"><span class="ni">${wait?'⏳':st[2]}</span><span><small>${wait?'Waiting for a grown-up':'Next'}</small><b>${esc(st[1])}</b></span><span>${wait?'':'✓'}</span></button>`}
+ return full>=qn?`<div class="card nextc done"><span class="ni">🎉</span><span><small>All done today</small><b>Amazing work!</b></span></div>`:''}
+function goalsCard(k){const t=KGOAL[k]||'today';const row=t==='today'?todayRow(k):goalRow(k,t);
+ return`<div class="card prog"><div class="gh"><h3>🎯 My goals</h3></div><div class="seg sm kgseg">${[['today','Today'],['week','Week'],['month','Month'],['year','Year']].map(([v,n])=>`<button data-kg="${v}" class="${t===v?'on':''}">${n}</button>`).join('')}</div>${row||'<p class="note">Nothing to count yet today.</p>'}</div>`}
+function choresOnly(k){const td=today(),done=((S.choreLog[td]||{})[k])||[],pens=penOn(k,td),net=done.length-penPts(k,td),cb=(S.checkedBy[td]||{})[k],C=S.chores[k],ex=excusedOn(k,td),req=S.sickReq[k]&&S.sickReq[k].date===td,c=cfgOn(k,td);
+ return`<div class="card prog chores"><div class="gh"><h3>🧹 My chore chart</h3><span class="pill">${net} pt${Math.abs(net)===1?'':'s'} today</span></div>
+ <p class="note" style="margin:4px 0 0">Goal: ${c.pct}% of my chores · Gold: ${c.gold}%</p>
+ ${ex?`<div class="lockmsg" style="margin-top:10px">${REASONS[ex.reason]||'Day off'}, ${ex.reason==='sick'?'rest up and feel better! Chores don\'t count today.':'chores don\'t count today.'}</div>`:''}
+ <ul class="clist">${C.map(x=>`<li class="${done.includes(x.id)?'y':''}"><span class="ck">${done.includes(x.id)?'✓':''}</span>${esc(x.name)}</li>`).join('')||'<li>No chores yet, a grown-up can add them in the Parent corner.</li>'}</ul>
+ ${cb?`<p class="note" style="margin:-4px 0 8px">Checked by ${esc(cb)}</p>`:''}
+ ${pens.length?`<div class="pens">${pens.map(p=>`<button class="pen" data-pen="${td}|${p.id}">⚠️ −${p.pts} ${esc(p.name)}${p.note?': '+esc(p.note):''}<span class="note">${p.by?' · '+esc(p.by):''}</span></button>`).join('')}</div>`:''}
+ <div class="row" style="margin:6px 0 4px">${ex?'':req?`<button class="btn ghost" id="sickok">Grown-up: OK sick day</button><button class="btn ghost" id="sickno">Not a sick day</button>`:`<button class="btn ghost" id="sickb">🤒 I'm not feeling well</button>`}</div>
+ ${req&&!ex?'<p class="note" style="text-align:center">⏳ Waiting for a grown-up to say OK.</p>':''}</div>`}
+function grownUpMenu(k){const ov=overlay(`<h3>🔑 Grown-up</h3><p class="note">Each one asks for your parent PIN.</p><div class="gumenu">
+ <button class="btn" data-gu="chk">✅ Check today's chores</button><button class="btn ghost" data-gu="pen">⚠️ Give a penalty</button><button class="btn ghost" data-gu="bed">🌙 Start a bedtime story</button><button class="btn ghost" data-gu="par">🏠 Open Parent corner</button></div><button class="linkb" id="gux" style="margin-top:8px">Close</button>`);
+ ov.querySelector('#gux').onclick=()=>ov.remove();
+ ov.querySelectorAll('[data-gu]').forEach(b=>b.onclick=()=>{ov.remove();const g=b.dataset.gu;
+  if(g==='chk')askPin('Grown-up: check chores',()=>choreModal(k,today()));if(g==='pen')askPin('Grown-up: give a penalty',()=>penaltyModal(k));
+  if(g==='bed')askPin('Grown-up: start a bedtime story',()=>storyWizard(k,'bedtime'));if(g==='par'){home();setTimeout(()=>{const x=$('#par');if(x)x.click()},50)}})}
 function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.kids[k];document.documentElement.style.setProperty('--kid',K.color);
  const D=day(k);const nextI=STEPS.findIndex(s=>!D.done.includes(s[0]));const noSchool=!schoolDay();const locked=noSchool?false:!D.done.includes('hw');ensureQuestChore();autoQuestChore(k);checkBadges(k);const stk=streak(k),ms=missedList(k);
  const subs=SUBJ[k],qsubs=subs.filter(x=>x[0]!=='facts');const total=qsubs.reduce((t,[id])=>t+QN(id),0);const doneQ=qsubs.reduce((t,[id])=>t+Math.min(D.q[id]||0,QN(id)),0);const full=qsubs.filter(([id])=>(D.q[id]||0)>=QN(id)).length;
- $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Switch</button><span class="sp"></span><button class="pill" id="mycal">📅 Calendar</button><button class="pill" id="mychat">💬 Chat${unreadFor(k)?` <span class="ubadge">${unreadFor(k)}</span>`:''}</button><button class="pill" id="myrep">📊 My reports</button>${stk?`<span class="pill" title="Days in a row">🔥 ${stk}</span>`:''}<button class="pill shopb" id="shop"><span class="star">★</span> ${wallet(k)} · Shop</button></div>
- <h2>Hi ${esc(K.name)}! <span class="pill lv">${level(S.stars[k])}</span></h2><p class="sub">${noSchool?'No school today! Just do your learning quest to open the Game Zone.':'Follow your path. Tap each stone when you finish, and a grown-up says yes.'}</p>
+ const tab=KTAB[k]||'today';const zs=zoneState(k);const nChess=chessTurns(k),nChat=unreadFor(k);
+ const books=Object.values(S.books||{}).filter(b=>b&&b.k===k).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,3);
+ let body='';
+ if(tab==='today')body=`<h2>Hi ${esc(K.name)}! <span class="pill lv">${level(S.stars[k])}</span>${stk?` <span class="pill lv" title="Days in a row">🔥 ${stk}</span>`:''}</h2><p class="sub">${noSchool?'No school today! Just do your learning quest to open the Game Zone.':'Follow your path. Tap each stone when you finish, and a grown-up says yes.'}</p>
  ${calCard(k)}
  <div class="path">${STEPS.map((s,i)=>{const w=stepReqOf(k);const wait=w&&w.s===s[0]&&!w.ans&&!D.done.includes(s[0]);return`<button class="stone ${D.done.includes(s[0])?'done':''} ${i===nextI?'next':''} ${wait?'wait':''}" data-s="${s[0]}" data-i="${i}"><span class="dot">${wait?'⏳':s[2]}</span><span class="lbl">${s[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div>
  ${(()=>{const w=stepReqOf(k);return w&&w.ans==='no'?`<p class="lockmsg" style="text-align:center">✋ ${esc(w.by||'A grown-up')} said <b>not yet</b> for ${esc((STEPS.find(x=>x[0]===w.s)||[,''])[1])}. Finish it, then ask again.</p>`:''})()}
  <p class="note" id="pmsg" style="text-align:center;min-height:22px"></p>
+ ${nextStepHtml(k,D,nextI,locked,full,qsubs.length)}
  ${D.hw?`<p class="hwline">📚 ${D.hw.none?(schoolPool(k).length?'No homework today, try 🏫 School Practice!':'No homework today, a great day for an extra quest!'):'Homework today: '+esc(D.hw.note||'done ✓')}</p>`:''}
  <div id="play"></div>
- ${zoneCard(k)}
- <div class="row" style="margin:8px 0 4px"><button class="btn ghost" id="chessb">♟️ Chess${chessTurns(k)?` <span class="ubadge">${chessTurns(k)}</span>`:''}</button><button class="btn ghost" id="shelfb">📚 My Bookshelf</button><button class="btn ghost" id="pocketb">${S.kids[k].grade<=1?'🪙 Coin Shop':'💰 Pocket Money'}</button><button class="btn ghost" id="herob">🦸 Hero Choices</button><button class="btn ghost" id="langb">🏝️ Languages</button><button class="btn ghost" id="bedb">🌙 Bedtime story <span class="note">(with a grown-up)</span></button></div>
- ${tvStatus()}
- ${choreCard(k)}
- <div class="card prog"><h3>Today's quest progress</h3>
+ <div class="card prog" id="qtop"><h3>Today's quest progress</h3>
   <div class="big" role="progressbar" aria-valuenow="${doneQ}" aria-valuemax="${total}"><i style="width:${doneQ/total*100}%"></i></div>
   <div class="nums"><span><b>${doneQ}</b> of ${total} questions</span><span><b>${full}</b> of ${qsubs.length} quests finished</span></div></div>
- <h2 style="margin-top:26px">Choose a quest</h2><p class="sub">Every right answer on the first try earns a star.</p>
+ <h2 style="margin-top:20px">Choose a quest</h2><p class="sub">Every right answer on the first try earns a star.</p>
  ${locked?`<div class="lockmsg">🔒 Quests open after a grown-up confirms bath, fruit and homework.</div>`:''}
- <div class="grid">${schoolPool(k).length?`<button class="tile school" data-id="school" style="background:#bfe3ff"><span class="ic">🏫</span><span class="chips"><span class="chip">School</span></span><span class="t">School Practice</span><span class="tb"><span class="m">${esc(schoolPool(k)[0].topics[0]||schoolPool(k)[0].subject||'This week at school')}</span><span class="m" style="opacity:.6">${locked?'Warm up before homework':'Bonus practice'}</span></span></button>`:''}${ms.length?`<button class="tile ${locked?'locked':''}" data-id="retry" style="background:#ffe08a;color:#2a2340"><span class="ic">💪</span><span class="chips"><span class="chip">Bonus</span></span><span class="t">Try Again</span><span class="tb"><span class="m">${ms.length} question${ms.length>1?'s':''} to fix</span></span></button>`:''}${subs.map(([id,t,ic,c])=>{const n=Math.min(D.q[id]||0,QN(id)),N=QN(id);const chips=(ADAPT.includes(id)?`<span class="chip">Level ${lvl(k,id)}</span>`:'')+((id==='spelling'||id==='spell')&&(S.spellList[k]||[]).length?`<span class="chip">Teacher's list</span>`:'');return`<button class="tile ${locked?'locked':''} ${n>=N?'fin':''}" data-id="${id}" style="background:${c}"><span class="ic">${ic}</span>${chips?`<span class="chips">${chips}</span>`:''}<span class="t">${t}</span><span class="tb"><span class="m">${id==='facts'?(n>=N?'⭐ Read today!':`${N} new facts today`):id==='geo'?(n>=N?'⭐ Done today!':`Learn ${S.kids[k].grade<=1?5:5} places, then quiz`):n>=N?'⭐ Done today!':`${n} of ${N} today`}</span><span class="mini"><i style="width:${n/N*100}%"></i></span></span></button>`}).join('')}</div>
- ${badgeCard(k)}`;
- bindCal(k);$('#back').onclick=home;$('#shop').onclick=()=>shopScreen(k);$('#myrep').onclick=()=>reportCard(k,'day');$('#mychat').onclick=()=>kidChat(k);$('#mycal').onclick=()=>{CAL.f=k;calView(k,false,()=>kidScreen(k))};$('#zoneb').onclick=()=>zoneScreen(k);$('#shelfb').onclick=()=>shelf(k);$('#chessb').onclick=()=>launchChess(k);if($('#pocketb'))$('#pocketb').onclick=()=>launchPocket(k);if($('#herob'))$('#herob').onclick=()=>launchHero(k);if($('#langb'))$('#langb').onclick=()=>launchLang(k);$('#bedb').onclick=()=>askPin('Grown-up: start a bedtime story',()=>storyWizard(k,'bedtime'));
- document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(locked&&b.dataset.id!=='school'){say('Quests open after a grown-up confirms bath, fruit and homework.');$('.lockmsg').scrollIntoView({behavior:'smooth',block:'center'});return}const id=b.dataset.id;if(id==='geo'){learnCards(k,'geo',0);return}if(id==='facts'){learnCards(k,'facts',0);return}startRound(id)});
- document.querySelectorAll('.stone').forEach(b=>b.onclick=()=>tapStone(b.dataset.s,+b.dataset.i));
- bindChoreCard(k);
- renderPlay()}
+ <div class="grid">QUESTGRID</div>`;
+ else if(tab==='play')body=`<h2>🎮 Play</h2>${tvStatus()}${zoneCard(k)}
+ <div class="kgrid">
+  <button class="ktile" id="chessb" style="background:#e9e1ff"><span class="ic">♟️</span><b>Chess</b><small>${nChess?`<span class="ubadge">${nChess}</span> waiting for you`:'Play the family'}</small></button>
+  <button class="ktile" id="pocketb" style="background:#d9f5e3"><span class="ic">${K.grade<=1?'🪙':'💰'}</span><b>${K.grade<=1?'Coin Shop':'Pocket Money'}</b><small>Learn about money</small></button>
+  <button class="ktile" id="langb" style="background:#cfeeff"><span class="ic">🏝️</span><b>Languages</b><small>Spanish & French</small></button>
+  <button class="ktile" id="herob" style="background:#ffe3cf"><span class="ic">🦸</span><b>Hero Choices</b><small>What would you do?</small></button>
+ </div><p class="note" style="text-align:center">Cartoon Maker, Comic Maker, Town, Farm and more are inside the 🎮 Game Zone.</p>`;
+ else if(tab==='books')body=`<h2>📚 Books</h2>
+ <div class="kgrid">
+  <button class="ktile" id="shelfb" style="background:#fff1c9"><span class="ic">📚</span><b>My Bookshelf</b><small>${Object.values(S.books||{}).filter(b=>b&&b.k===k).length} books</small></button>
+  <button class="ktile" id="bedb" style="background:#ded7ff"><span class="ic">🌙</span><b>Bedtime story</b><small>With a grown-up</small></button>
+  <button class="ktile" id="mkbook" style="background:#ffd9e6"><span class="ic">✏️</span><b>Make a Book</b><small>${zs.open?'Write your own book':'Opens with the Game Zone'}</small></button>
+ </div>
+ ${books.length?`<h3>Read again</h3><div class="shelf">${books.map(b=>`<button class="bk ${b.mode==='bedtime'?'night':''}" data-rb="${b.id}"><span class="bc">${window.BookArt&&b.pages&&b.pages.length?BookArt.scene(b,0):esc(b.cover||'📖')}</span><b>${esc(b.title)}</b><small>${b.mode==='bedtime'?'🌙 Bedtime':'✏️ My book'}</small></button>`).join('')}</div>`:''}`;
+ else body=`<h2>⭐ Me</h2>
+ <div class="kgrid k3"><button class="ktile" id="shop" style="background:#fff1c9"><span class="ic">★</span><b>${wallet(k)} stars</b><small>Shop</small></button><button class="ktile" id="myrep" style="background:#d9f5e3"><span class="ic">📊</span><b>My reports</b><small>How I'm doing</small></button><button class="ktile" id="wishb" style="background:#ffd9d9"><span class="ic">🎄</span><b>Christmas list</b><small>Things I'd love</small></button><button class="ktile" id="mycal" style="background:#cfeeff"><span class="ic">📅</span><b>Calendar</b><small>Family events</small></button></div>
+ ${choresOnly(k)}${goalsCard(k)}${badgeCard(k)}`;
+ const QG=tab==='today'?`${schoolPool(k).length?`<button class="tile school" data-id="school" style="background:#bfe3ff"><span class="ic">🏫</span><span class="chips"><span class="chip">School</span></span><span class="t">School Practice</span><span class="tb"><span class="m">${esc(schoolPool(k)[0].topics[0]||schoolPool(k)[0].subject||'This week at school')}</span><span class="m" style="opacity:.6">${locked?'Warm up before homework':'Bonus practice'}</span></span></button>`:''}${ms.length?`<button class="tile ${locked?'locked':''}" data-id="retry" style="background:#ffe08a;color:#2a2340"><span class="ic">💪</span><span class="chips"><span class="chip">Bonus</span></span><span class="t">Try Again</span><span class="tb"><span class="m">${ms.length} question${ms.length>1?'s':''} to fix</span></span></button>`:''}${subs.map(([id,t,ic,c])=>{const n=Math.min(D.q[id]||0,QN(id)),N=QN(id);const chips=(ADAPT.includes(id)?`<span class="chip">Level ${lvl(k,id)}</span>`:'')+((id==='spelling'||id==='spell')&&(S.spellList[k]||[]).length?`<span class="chip">Teacher's list</span>`:'');return`<button class="tile ${locked?'locked':''} ${n>=N?'fin':''}" data-id="${id}" style="background:${c}"><span class="ic">${ic}</span>${chips?`<span class="chips">${chips}</span>`:''}<span class="t">${t}</span><span class="tb"><span class="m">${id==='facts'?(n>=N?'⭐ Read today!':`${N} new facts today`):id==='geo'?(n>=N?'⭐ Done today!':`Learn 5 places, then quiz`):n>=N?'⭐ Done today!':`${n} of ${N} today`}</span><span class="mini"><i style="width:${n/N*100}%"></i></span></span></button>`}).join('')}`:'';
+ body=body.replace('QUESTGRID',QG);
+ $('#app').innerHTML=`<div class="top ktop"><button class="btn ghost" id="back">← Switch</button><span class="sp"></span><button class="pill" id="mychat">💬${nChat?` <span class="ubadge">${nChat}</span>`:' Chat'}</button><button class="pill" id="gub">🔑 Grown-up</button></div>
+ <div class="kbody">${body}<div style="height:96px"></div></div>
+ <nav class="ktabs" role="tablist">${[['today','🏠','Today',0],['play','🎮','Play',nChess],['books','📚','Books',0],['me','⭐','Me',0]].map(([id,ic,n,b])=>`<button role="tab" aria-selected="${tab===id}" class="${tab===id?'on':''}" data-kt="${id}"><span class="ki">${ic}${b?`<i class="kb">${b}</i>`:''}</span>${n}</button>`).join('')}</nav>`;
+ const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+ document.querySelectorAll('[data-kt]').forEach(b=>b.onclick=()=>{KTAB[k]=b.dataset.kt;kidScreen(k);window.scrollTo(0,0)});
+ on('back',home);on('gub',()=>grownUpMenu(k));on('mychat',()=>kidChat(k));
+ on('shop',()=>shopScreen(k));on('myrep',()=>reportCard(k,'day'));on('mycal',()=>{CAL.f=k;calView(k,false,()=>kidScreen(k))});on('wishb',()=>wishModal(k));
+ on('zoneb',()=>zoneScreen(k));on('shelfb',()=>shelf(k));on('chessb',()=>launchChess(k));on('pocketb',()=>launchPocket(k));on('herob',()=>launchHero(k));on('langb',()=>launchLang(k));
+ on('bedb',()=>askPin('Grown-up: start a bedtime story',()=>storyWizard(k,'bedtime')));on('mkbook',()=>{if(zoneState(k).open)storyWizard(k,'book');else{say('Make a Book opens with the Game Zone.');zoneScreen(k)}});
+ document.querySelectorAll('[data-rb]').forEach(b=>b.onclick=()=>{SHELFK=k;readBook(b.dataset.rb,0)});
+ document.querySelectorAll('[data-kg]').forEach(b=>b.onclick=()=>{KGOAL[k]=b.dataset.kg;kidScreen(k)});
+ const ng=$('#nextgo');if(ng)ng.onclick=()=>{if(ng.dataset.i!=null)tapStone(STEPS[+ng.dataset.i][0],+ng.dataset.i);else{const g=$('.grid');if(g)g.scrollIntoView({behavior:'smooth',block:'start'})}};
+ if(tab==='today'){bindCal(k);
+  document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(locked&&b.dataset.id!=='school'){say('Quests open after a grown-up confirms bath, fruit and homework.');const lm=$('.lockmsg');if(lm)lm.scrollIntoView({behavior:'smooth',block:'center'});return}const id=b.dataset.id;if(id==='geo'){learnCards(k,'geo',0);return}if(id==='facts'){learnCards(k,'facts',0);return}startRound(id)});
+  document.querySelectorAll('.stone').forEach(b=>b.onclick=()=>tapStone(b.dataset.s,+b.dataset.i));renderPlay()}
+ if(tab==='me')bindChoreCard(k)}
+
 /* ---------- routine steps: ask a grown-up here (PIN) or on their own phone ---------- */
 function stepReqOf(k){const r=(S.stepReq||{})[k];return r&&r.date===today()?r:null}
 function confirmStep(k,s,h,who){const D=day(k),st=STEPS.find(x=>x[0]===s);if(!st||D.done.includes(s))return;
@@ -1182,7 +1234,7 @@ function choreModal(k,dstr){const C=S.chores[k];const cur=new Set(((S.choreLog[d
   ov.querySelector('#cs').onclick=()=>{S.choreLog[dstr]=S.choreLog[dstr]||{};S.choreLog[dstr][k]=[...cur];(S.checkedBy[dstr]=S.checkedBy[dstr]||{})[k]=WHO;logChange(k,`Chores checked: ${cur.size} of ${C.length} · ${sday(dsDate(dstr))}`);save();ov.remove();say(cur.size?`Chores saved. ${cur.size} points!`:'Chores saved.');if(kid===k)kidScreen(k)}};
  draw();document.body.appendChild(ov)}
 /* ---------- parent corner ---------- */
-function parentGate(){askPin('Parent corner',()=>{PC.tab=pendingRequests().length?'requests':unreadActivity().length?'activity':'progress';parent()})}
+function parentGate(){askPin('Parent corner',()=>{PC.tab=pendingRequests().length?'requests':unreadActivity().length?'activity':'requests';parent()})}
 /* ---------- streaks, badges, shop, try-again, homework, report ---------- */
 let LV=2;
 const ADAPT=['math','times','read','quant','verbal'];
@@ -1535,17 +1587,26 @@ function rewardsTab(k){const items=[],done=[];const G=S.given[k]||{},GP=S.goldPi
  <div class="card prog"><h3>Handed out</h3>${done.length?done.slice(0,30).map(d=>`<div class="rw"><span>${esc(d.name)}<br><span class="note">${esc(d.sub)}</span></span><span class="note">✓ ${d.d?sday(dsDate(d.d)):''}</span></div>`).join(''):'<p class="note">No rewards given yet.</p>'}</div>
  <div class="card prog"><h3>Reward shop</h3><p class="note">One reward per line: name, then a comma, then the star price. ${esc(S.kids[k].name)} has ★ ${wallet(k)} to spend.</p>
  <form id="sf"><textarea id="shopt" rows="${Math.max(5,S.shop[k].length+1)}" style="width:100%">${esc(S.shop[k].map(i=>i.name+', '+i.cost).join('\n'))}</textarea><div class="row" style="justify-content:flex-start"><button class="btn">Save shop</button></div><p class="note" id="sfm"></p></form></div>`}
-let PC={k:'g4',tab:'progress',range:'week',off:0};
+let PC={k:'g4',tab:'requests',range:'week',off:0};
+function PGROUPS(nR,nA,nU){const ch=chessTurns('p:'+WHO);return[['inbox','🔔','Inbox',['requests','activity'],nR+nA],['chat','💬','Chat',['chat'],nU],['calendar','📅','Calendar',['calendar'],0],['kids','👧','Kids',['progress','school','rewards','chores','learning','chess'],ch],['settings','⚙️','Settings',['settings'],0]]}
+function PSUBL(t,nR,nA){return{requests:'🔔 Requests'+(nR?' ('+nR+')':''),activity:'📝 Activity'+(nA?' ('+nA+')':''),progress:'📈 Progress',school:'🏫 School',rewards:'🎁 Rewards',chores:'🧹 Chores & goals',learning:'📘 Learning',chess:'♟️ Chess'+(chessTurns('p:'+WHO)?' ('+chessTurns('p:'+WHO)+')':'')}[t]||t}
+/* Settings as tap-to-open sections, one open at a time */
+function settingsAccordion(){const pb=$('#pbody');if(!pb)return;PC.acc=PC.acc===undefined?null:PC.acc;
+ [...pb.children].forEach((card,i)=>{if(!card.classList.contains('card'))return;const h=card.querySelector('h3');if(!h)return;const title=h.textContent.trim();
+  const d=document.createElement('details');d.className='acc';const sm=document.createElement('summary');sm.innerHTML=`<span>${h.innerHTML}</span><span class="chev">›</span>`;d.appendChild(sm);
+  card.parentNode.insertBefore(d,card);h.remove();card.classList.add('accb');d.appendChild(card);if(PC.acc===title)d.open=true;
+  d.addEventListener('toggle',()=>{if(d.open){PC.acc=title;pb.querySelectorAll('details.acc').forEach(x=>{if(x!==d)x.open=false});setTimeout(()=>{try{d.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}},30)}else if(PC.acc===title)PC.acc=null})})}
 function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests().length,nU=unreadFor('p'),nA=unreadActivity().length;const tabs=[['requests','🔔 Requests'+(nR?' ('+nR+')':'')],['activity','📝 Activity'+(nA?' ('+nA+')':'')],['chat','💬 Chat'+(nU?' ('+nU+')':'')],['calendar','📅 Calendar'],['chess','♟️ Chess'+(chessTurns('p:'+WHO)?' ('+chessTurns('p:'+WHO)+')':'')],['progress','Progress'],['school','🏫 School'],['rewards','Rewards'],['chores','Chores & goals'],['learning','Learning'],['settings','Settings']];
  const rl={week:['This week','Last week'],month:['This month','Last month'],year:['This year','Last year']}[PC.range];
  const body=PC.tab==='progress'?`<div class="seg">${[['week','Week'],['month','Month'],['year','Year'],['all','All years']].map(([v,l])=>`<button data-rg="${v}" class="${PC.range===v?'on':''}">${l}</button>`).join('')}</div>
  ${PC.range!=='all'?`<div class="pager"><button class="btn ghost" id="pgb" ${canGoBack(PC.range,PC.off)?'':'disabled'} aria-label="Earlier">◀</button><b>${pagerLabel(PC.range,PC.off)}</b><button class="btn ghost" id="pgf" ${PC.off>0?'':'disabled'} aria-label="Later">▶</button></div>`:''}
  ${pictorial(k,PC.range,PC.off)}${PC.range!=='all'?progressReport(k,PC.range,PC.off).html:''}`
   :PC.tab==='calendar'?'<div id="pcal"></div>':PC.tab==='chess'?'<div id="pchess"></div>':PC.tab==='requests'?requestsTab():PC.tab==='activity'?activityTab():PC.tab==='chat'?chatTab():PC.tab==='school'?schoolTab(k):PC.tab==='rewards'?rewardsTab(k):PC.tab==='chores'?choreEditor(k):PC.tab==='learning'?learningTab(k):settingsTab();
- const pend=['g4','g1'].some(x=>S.sickReq[x]&&S.sickReq[x].date===today());
+ const pend=['g4','g1'].some(x=>S.sickReq[x]&&S.sickReq[x].date===today());PC.last=PC.last||{};{const g=PGROUPS(0,0,0).find(g=>g[3].includes(PC.tab));if(g)PC.last[g[0]]=PC.tab}
  $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Done</button></div><h2 class="pch"><img src="icon180.png" alt="" class="bmark">Parent corner</h2>
  ${PC.tab!=='settings'&&(!S.lastBackup||Date.now()-S.lastBackup>30*864e5)?`<div class="lockmsg" style="margin-top:10px;background:#fff4d6;color:#2a2340">💾 ${S.lastBackup?'It\'s been over a month since your last backup.':'You haven\'t made a backup yet.'} <a href="#" id="gobk">Make one now</a></div>`:''}${pend&&PC.tab!=='requests'?`<div class="lockmsg" style="margin-top:10px">🤒 A sick-day request is waiting, see 🔔 Requests.</div>`:''}
- <div class="tabs">${tabs.map(([id,l])=>`<button data-tab="${id}" class="${PC.tab===id?'on':''}">${l}</button>`).join('')}</div>
+ ${(()=>{const G=PGROUPS(nR,nA,nU),cur=G.find(g=>g[3].includes(PC.tab))||G[0];return`<div class="ptabs" role="tablist">${G.map(([id,ic,l,subs,n])=>`<button role="tab" aria-selected="${cur[0]===id}" data-grp="${id}" class="${cur[0]===id?'on':''}"><span class="pi">${ic}${n?`<i class="kb">${n}</i>`:''}</span>${l}</button>`).join('')}</div>
+ ${cur[3].length>1?`<div class="psub">${cur[3].map(t=>`<button data-tab="${t}" class="${PC.tab===t?'on':''}">${PSUBL(t,nR,nA)}</button>`).join('')}</div>`:''}`})()}
  ${!['settings','requests','chat','activity','calendar'].includes(PC.tab)?`<div class="seg">${['g4','g1'].map(x=>`<button data-kid="${x}" class="${x===k?'on':''}">${esc(S.kids[x].name)}</button>`).join('')}</div>`:''}
  <div id="pbody">${body}</div>`;
  const P=sel=>document.querySelectorAll(sel);
@@ -1554,7 +1615,9 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
  {const tb=document.querySelector('.tabs');if(tb){if(PC.tabScroll!=null)tb.scrollLeft=PC.tabScroll;const on=tb.querySelector('.on');if(on){const l=on.offsetLeft-tb.offsetLeft,r=l+on.offsetWidth;if(l<tb.scrollLeft||r>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=Math.max(0,l-(tb.clientWidth-on.offsetWidth)/2)}tb.onscroll=()=>{PC.tabScroll=tb.scrollLeft}}}
  P('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='calendar'&&PC.tab!=='calendar')PC.prevTab=PC.tab;const tb=document.querySelector('.tabs');if(tb)PC.tabScroll=tb.scrollLeft;PC.tab=b.dataset.tab;parent()});
  P('[data-kid]').forEach(b=>b.onclick=()=>{PC.k=b.dataset.kid;parent()});
- if($('#gobk'))$('#gobk').onclick=e=>{e.preventDefault();PC.tab='settings';parent()};if(PC.tab==='calendar'){CAL.f='all';calView(null,true,()=>{PC.tab=PC.prevTab&&PC.prevTab!=='calendar'?PC.prevTab:'requests';parent()});return}if(PC.tab==='requests')bindRequests();if(PC.tab==='activity')bindActivity();if(PC.tab==='chat')bindChat('p:'+(WHO||'Parent'),WHO||'Parent',true,parent);
+ P('[data-grp]').forEach(b=>b.onclick=()=>{const g=PGROUPS(0,0,0).find(x=>x[0]===b.dataset.grp);const t=(PC.last&&PC.last[g[0]])||g[3][0];if(t==='calendar'&&PC.tab!=='calendar')PC.prevTab=PC.tab;PC.tab=t;parent();window.scrollTo(0,0)});
+ if(PC.tab==='settings')settingsAccordion();
+ if($('#gobk'))$('#gobk').onclick=e=>{e.preventDefault();PC.tab='settings';PC.acc='💾 Backup & restore';parent()};if(PC.tab==='calendar'){CAL.f='all';calView(null,true,()=>{PC.tab=PC.prevTab&&PC.prevTab!=='calendar'?PC.prevTab:'requests';parent()});return}if(PC.tab==='requests')bindRequests();if(PC.tab==='activity')bindActivity();if(PC.tab==='chat')bindChat('p:'+(WHO||'Parent'),WHO||'Parent',true,parent);
  P('[data-rg]').forEach(b=>b.onclick=()=>{PC.range=b.dataset.rg;PC.off=0;parent()});
  P('[data-off]').forEach(b=>b.onclick=()=>{PC.off=+b.dataset.off;parent()});
  if($('#pgb'))$('#pgb').onclick=()=>{PC.off++;parent()};if($('#pgf'))$('#pgf').onclick=()=>{PC.off=Math.max(0,PC.off-1);parent()};

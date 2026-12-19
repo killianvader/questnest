@@ -473,6 +473,41 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;b
 .ch-slider{display:block;width:100%;max-width:560px;margin:6px auto}
 .ch-mv{cursor:pointer;border-radius:6px;padding:0 3px}.ch-mv.on{background:#3d6bff;color:#fff}
 @media (max-width:420px){.ch-stats{grid-template-columns:1fr}}
+
+/* kids' page: bottom tabs */
+.ktabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;gap:4px;background:var(--card);box-shadow:0 -4px 18px rgba(0,0,0,.12);padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:2px solid var(--line)}
+.ktabs button{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border-radius:16px;padding:6px 4px;font:800 13px/1.1 Nunito,sans-serif;color:var(--soft);min-height:56px;box-shadow:none}
+.ktabs button .ki{font-size:26px;line-height:1;position:relative}
+.ktabs button.on{background:var(--kid);color:#fff}
+.ktabs .kb{position:absolute;top:-4px;right:-12px;background:#ff4d6d;color:#fff;font:800 11px/1 Nunito,sans-serif;border-radius:999px;padding:3px 6px;font-style:normal}
+.kgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+@media (min-width:700px){.kgrid{grid-template-columns:repeat(4,1fr)}}
+.ktile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:22px;padding:16px;min-height:132px;color:#2a2340;box-shadow:0 5px 0 rgba(0,0,0,.12);font:inherit}
+.ktile .ic{font-size:40px;line-height:1;margin-bottom:auto}
+.ktile b{font:600 19px/1.15 Fredoka,sans-serif}.ktile small{font-weight:800;font-size:13px;opacity:.75}
+.nextc{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--kid);color:#fff;border-radius:22px;padding:14px 18px;margin:4px 0 12px;box-shadow:0 5px 0 rgba(0,0,0,.18);font:inherit}
+.nextc .ni{font-size:40px;line-height:1}.nextc small{display:block;font-weight:800;opacity:.85;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.nextc b{font:600 22px/1.15 Fredoka,sans-serif}
+.nextc>span:last-child{margin-left:auto;font-size:22px;font-weight:800}
+.nextc.done{background:#16a34a}
+.kgseg{margin:6px 0 10px}
+.gumenu{display:flex;flex-direction:column;gap:8px;margin-top:10px}.gumenu .btn{width:100%;margin:0}
+.top.ktop{flex-wrap:nowrap;gap:6px}.top.ktop .pill{white-space:nowrap;padding-left:12px;padding-right:12px}.top.ktop .btn{white-space:nowrap;padding-left:14px;padding-right:14px}
+
+/* Parent corner: 5 big tabs, sub-tabs, dropdown settings */
+.ptabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 8px}
+.ptabs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:16px;background:var(--card);box-shadow:0 3px 0 var(--line);font:800 13px/1.1 Nunito,sans-serif;color:var(--ink);min-height:64px}
+.ptabs .pi{font-size:24px;line-height:1;position:relative}
+.ptabs button.on{background:var(--ink);color:var(--bg)}
+.ptabs .kb{position:absolute;top:-4px;right:-12px;background:#ff4d6d;color:#fff;font:800 11px/1 Nunito,sans-serif;border-radius:999px;padding:3px 6px;font-style:normal}
+.psub{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.psub button{padding:7px 12px;border-radius:999px;background:var(--card);box-shadow:0 2px 0 var(--line);font:800 14px/1.1 Nunito,sans-serif;color:var(--ink);min-height:38px}
+.psub button.on{background:var(--kid,#3d6bff);color:#fff}
+details.acc{background:var(--card);border-radius:20px;margin:10px 0;box-shadow:0 4px 0 var(--line);overflow:hidden}
+details.acc>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;cursor:pointer;font:600 18px/1.2 Fredoka,sans-serif;min-height:56px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary .chev{font-size:26px;transition:transform .2s;opacity:.6}
+details.acc[open]>summary .chev{transform:rotate(90deg)}
+details.acc>.card.accb{box-shadow:none;margin:0;border-radius:0;padding-top:0;background:transparent}
 </style>
 <style>
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(fonts/fredoka-latin-500-normal.woff2) format('woff2')}
