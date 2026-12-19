@@ -77,13 +77,13 @@ const toMove=g=>{if(g.result)return null;return(g.moves||[]).length%2===0?g.whit
 function lobby(){C.setView(lobby);G=null;const L=C.list().filter(g=>g.white===C.me||g.black===C.me).sort((a,b)=>(b.updated||0)-(a.updated||0));
  const mine=L.filter(g=>toMove(g)===C.me),wait=L.filter(g=>!g.result&&toMove(g)!==C.me),done=L.filter(g=>g.result).slice(0,6);
  const row=g=>{const opp=g.white===C.me?g.black:g.white;const mc=myColor(g);return`<button class="ch-row" data-g="${g.id}"><span class="ch-av">${mc==='w'?'♔':'♚'}</span><span style="flex:1;min-width:0"><b>vs ${esc(nameOf(g,opp))}${unreadChat(g)?` <span class="ubadge">💬 ${unreadChat(g)}</span>`:''}</b><small>${g.result?resultText(g):toMove(g)===C.me?'♟️ Your move':'Waiting for '+esc(nameOf(g,toMove(g)))} · ${(g.moves||[]).length} moves · ${ago(g.updated||g.created)}</small></span><span>▶</span></button>`};
- root.innerHTML=`<div class="top"><button class="btn ghost" id="cx">← Back</button><span class="sp"></span></div><h2>♟️ Chess</h2><p class="sub">Play the family from any device. Make a move whenever you're free; they get a turn alert.</p>
+ root.innerHTML=`${C.root?'':'<div class="top"><button class="btn ghost" id="cx">← Back</button><span class="sp"></span></div>'}<h2>♟️ Chess</h2><p class="sub">Play the family from any device. Make a move whenever you're free; they get a turn alert.</p>
  <div class="row"><button class="btn" id="cnew">＋ New game</button><button class="btn ghost" id="clearn">📘 Learn the pieces</button></div>
  ${mine.length?`<h3>Your move (${mine.length})</h3>${mine.map(row).join('')}`:''}
  ${wait.length?`<h3>Waiting</h3>${wait.map(row).join('')}`:''}
  ${done.length?`<h3>Finished</h3>${done.map(row).join('')}`:''}
  ${!L.length?'<p class="note" style="text-align:center">No games yet. Start one with someone in your family, or practise against the computer.</p>':''}`;
- q('#cx').onclick=()=>C.exit();q('#cnew').onclick=newGame;q('#clearn').onclick=()=>learn('p');
+ if(q('#cx'))q('#cx').onclick=()=>C.exit();q('#cnew').onclick=newGame;q('#clearn').onclick=()=>learn('p');
  root.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openGame(b.dataset.g))}
 function resultText(g){if(g.result==='1/2')return'🤝 Draw';const wonW=g.result==='1-0';const winner=wonW?g.white:g.black;return(winner===C.me?'🏆 You won':'Won by '+nameOf(g,winner))+(g.reason?' ('+g.reason+')':'')}
 function newGame(){let opp=null,lvl='easy',col='random';const M=C.members().filter(m=>m.id!==C.me);
@@ -160,6 +160,6 @@ function learn(t){C.setView(null);const st={b:Array(64).fill(''),turn:'w',cast:'
  <div class="seg sm" style="flex-wrap:wrap">${'pnbrqk'.split('').map(x=>`<button data-t="${x}" class="${x===t?'on':''}">${GLYPH[x]} ${PNAME[x]}</button>`).join('')}</div>
  <div class="ch-board ch-demo">${cells}</div><p class="gr" style="margin-top:12px">${LESSONS[t]}</p><p class="note">The dots show every square the ${PNAME[t]} can move to.${t==='p'?' The black pawn can be captured.':''}</p>`;
  q('#cb').onclick=lobby;root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>learn(b.dataset.t));C.say(PNAME[t]+'. '+LESSONS[t])}
-window.QNChess={start(ctx){C=ctx;root=document.getElementById('app');thinking=false;sel=null;if(ctx.open)openGame(ctx.open);else lobby()},
+window.QNChess={start(ctx){C=ctx;root=(ctx.root&&document.querySelector(ctx.root))||document.getElementById('app');thinking=false;sel=null;if(ctx.open)openGame(ctx.open);else lobby()},
  _engine:{initial,legal,make,san,uci,replay,outcome,bestMove,inCheck,sqIdx,sqName}};
 })();

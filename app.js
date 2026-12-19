@@ -1108,9 +1108,9 @@ async function launchFlip(k){if(!zoneState(k).open){zoneScreen(k);return}
 /* ---------- Chess (chess.js): family games by turns from any device, anytime ---------- */
 function chessMembers(){return[...(S.parents||[]).map(p=>({id:'p:'+p.name,name:p.name,icon:'🧑'})),...['g4','g1'].filter(k=>S.kids[k]).map(k=>({id:k,name:S.kids[k].name,icon:S.kids[k].grade<=1?'👧':'👦'}))]}
 function chessTurns(pid){try{return Object.values(S.chess||{}).filter(g=>g&&(g.white===pid||g.black===pid)&&((!g.result&&((g.moves||[]).length%2===0?g.white:g.black)===pid)||((g.chat||[]).length>(((g.seen||{})[pid])||0)))).length}catch(e){return 0}}
-async function launchChess(k,open){try{await loadScript('chess.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Chess couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>k?kidScreen(k):parent();return}
- stopPlay();VIEW=null;S.chess=S.chess||{};const me=k||('p:'+WHO),myName=k?S.kids[k].name:WHO;
- window.QNChess.start({me,myName,open,members:chessMembers,
+async function launchChess(k,open,mount){try{await loadScript('chess.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Chess couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>k?kidScreen(k):parent();return}
+ if(mount&&!$(mount))return;stopPlay();VIEW=null;S.chess=S.chess||{};const me=k||('p:'+WHO),myName=k?S.kids[k].name:WHO;
+ window.QNChess.start({me,myName,open,root:mount||null,members:chessMembers,
   list:()=>Object.values(S.chess||{}).filter(Boolean),get:id=>{const g=(S.chess||{})[id];return g?JSON.parse(JSON.stringify(g)):null},
   save:g=>{S.chess=S.chess||{};S.chess[g.id]=JSON.parse(JSON.stringify(g));save()},
   notify:(t,b,tag)=>pushNotify(t,b,tag),say:t=>say(t),sfx:t=>t==='win'?beep(1300,220):beep(520,45),
@@ -1541,7 +1541,7 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
  const body=PC.tab==='progress'?`<div class="seg">${[['week','Week'],['month','Month'],['year','Year'],['all','All years']].map(([v,l])=>`<button data-rg="${v}" class="${PC.range===v?'on':''}">${l}</button>`).join('')}</div>
  ${PC.range!=='all'?`<div class="pager"><button class="btn ghost" id="pgb" ${canGoBack(PC.range,PC.off)?'':'disabled'} aria-label="Earlier">◀</button><b>${pagerLabel(PC.range,PC.off)}</b><button class="btn ghost" id="pgf" ${PC.off>0?'':'disabled'} aria-label="Later">▶</button></div>`:''}
  ${pictorial(k,PC.range,PC.off)}${PC.range!=='all'?progressReport(k,PC.range,PC.off).html:''}`
-  :PC.tab==='calendar'?'<div id="pcal"></div>':PC.tab==='requests'?requestsTab():PC.tab==='activity'?activityTab():PC.tab==='chat'?chatTab():PC.tab==='school'?schoolTab(k):PC.tab==='rewards'?rewardsTab(k):PC.tab==='chores'?choreEditor(k):PC.tab==='learning'?learningTab(k):settingsTab();
+  :PC.tab==='calendar'?'<div id="pcal"></div>':PC.tab==='chess'?'<div id="pchess"></div>':PC.tab==='requests'?requestsTab():PC.tab==='activity'?activityTab():PC.tab==='chat'?chatTab():PC.tab==='school'?schoolTab(k):PC.tab==='rewards'?rewardsTab(k):PC.tab==='chores'?choreEditor(k):PC.tab==='learning'?learningTab(k):settingsTab();
  const pend=['g4','g1'].some(x=>S.sickReq[x]&&S.sickReq[x].date===today());
  $('#app').innerHTML=`<div class="top"><button class="btn ghost" id="back">← Done</button></div><h2 class="pch"><img src="icon180.png" alt="" class="bmark">Parent corner</h2>
  ${PC.tab!=='settings'&&(!S.lastBackup||Date.now()-S.lastBackup>30*864e5)?`<div class="lockmsg" style="margin-top:10px;background:#fff4d6;color:#2a2340">💾 ${S.lastBackup?'It\'s been over a month since your last backup.':'You haven\'t made a backup yet.'} <a href="#" id="gobk">Make one now</a></div>`:''}${pend&&PC.tab!=='requests'?`<div class="lockmsg" style="margin-top:10px">🤒 A sick-day request is waiting, see 🔔 Requests.</div>`:''}
@@ -1550,10 +1550,11 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
  <div id="pbody">${body}</div>`;
  const P=sel=>document.querySelectorAll(sel);
  $('#back').onclick=home;
+ if(PC.tab==='chess'&&$('#pchess'))launchChess(null,null,'#pchess');
  {const tb=document.querySelector('.tabs');if(tb){if(PC.tabScroll!=null)tb.scrollLeft=PC.tabScroll;const on=tb.querySelector('.on');if(on){const l=on.offsetLeft-tb.offsetLeft,r=l+on.offsetWidth;if(l<tb.scrollLeft||r>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=Math.max(0,l-(tb.clientWidth-on.offsetWidth)/2)}tb.onscroll=()=>{PC.tabScroll=tb.scrollLeft}}}
- P('[data-tab]').forEach(b=>b.onclick=()=>{if((b.dataset.tab==='calendar'||b.dataset.tab==='chess')&&PC.tab!=='calendar'&&PC.tab!=='chess')PC.prevTab=PC.tab;const tb=document.querySelector('.tabs');if(tb)PC.tabScroll=tb.scrollLeft;PC.tab=b.dataset.tab;parent()});
+ P('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='calendar'&&PC.tab!=='calendar')PC.prevTab=PC.tab;const tb=document.querySelector('.tabs');if(tb)PC.tabScroll=tb.scrollLeft;PC.tab=b.dataset.tab;parent()});
  P('[data-kid]').forEach(b=>b.onclick=()=>{PC.k=b.dataset.kid;parent()});
- if($('#gobk'))$('#gobk').onclick=e=>{e.preventDefault();PC.tab='settings';parent()};if(PC.tab==='chess'){launchChess(null);return}if(PC.tab==='calendar'){CAL.f='all';calView(null,true,()=>{PC.tab=PC.prevTab&&PC.prevTab!=='calendar'?PC.prevTab:'requests';parent()});return}if(PC.tab==='requests')bindRequests();if(PC.tab==='activity')bindActivity();if(PC.tab==='chat')bindChat('p:'+(WHO||'Parent'),WHO||'Parent',true,parent);
+ if($('#gobk'))$('#gobk').onclick=e=>{e.preventDefault();PC.tab='settings';parent()};if(PC.tab==='calendar'){CAL.f='all';calView(null,true,()=>{PC.tab=PC.prevTab&&PC.prevTab!=='calendar'?PC.prevTab:'requests';parent()});return}if(PC.tab==='requests')bindRequests();if(PC.tab==='activity')bindActivity();if(PC.tab==='chat')bindChat('p:'+(WHO||'Parent'),WHO||'Parent',true,parent);
  P('[data-rg]').forEach(b=>b.onclick=()=>{PC.range=b.dataset.rg;PC.off=0;parent()});
  P('[data-off]').forEach(b=>b.onclick=()=>{PC.off=+b.dataset.off;parent()});
  if($('#pgb'))$('#pgb').onclick=()=>{PC.off++;parent()};if($('#pgf'))$('#pgf').onclick=()=>{PC.off=Math.max(0,PC.off-1);parent()};
