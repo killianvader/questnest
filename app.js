@@ -1110,7 +1110,7 @@ function chessMembers(){return[...(S.parents||[]).map(p=>({id:'p:'+p.name,name:p
 function chessTurns(pid){try{return Object.values(S.chess||{}).filter(g=>g&&(g.white===pid||g.black===pid)&&((!g.result&&((g.moves||[]).length%2===0?g.white:g.black)===pid)||((g.chat||[]).length>(((g.seen||{})[pid])||0)))).length}catch(e){return 0}}
 async function launchChess(k,open,mount){try{await loadScript('chess.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Chess couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>k?kidScreen(k):parent();return}
  if(mount&&!$(mount))return;stopPlay();VIEW=null;S.chess=S.chess||{};const me=k||('p:'+WHO),myName=k?S.kids[k].name:WHO;
- window.QNChess.start({me,myName,open,root:mount||null,members:chessMembers,
+ window.QNChess.start({me,myName,open,root:mount||null,kid:!!k,recordFor:!k&&mount?PC.k:null,members:chessMembers,
   list:()=>Object.values(S.chess||{}).filter(Boolean),get:id=>{const g=(S.chess||{})[id];return g?JSON.parse(JSON.stringify(g)):null},
   save:g=>{S.chess=S.chess||{};S.chess[g.id]=JSON.parse(JSON.stringify(g));save()},
   notify:(t,b,tag)=>pushNotify(t,b,tag),say:t=>say(t),sfx:t=>t==='win'?beep(1300,220):beep(520,45),

@@ -78,14 +78,15 @@ function lobby(){C.setView(lobby);G=null;const L=C.list().filter(g=>g.white===C.
  const mine=L.filter(g=>toMove(g)===C.me),wait=L.filter(g=>!g.result&&toMove(g)!==C.me),done=L.filter(g=>g.result).slice(0,6);
  const row=g=>{const opp=g.white===C.me?g.black:g.white;const mc=myColor(g);return`<button class="ch-row" data-g="${g.id}"><span class="ch-av">${mc==='w'?'♔':'♚'}</span><span style="flex:1;min-width:0"><b>vs ${esc(nameOf(g,opp))}${unreadChat(g)?` <span class="ubadge">💬 ${unreadChat(g)}</span>`:''}</b><small>${g.result?resultText(g):toMove(g)===C.me?'♟️ Your move':'Waiting for '+esc(nameOf(g,toMove(g)))} · ${(g.moves||[]).length} moves · ${ago(g.updated||g.created)}</small></span><span>▶</span></button>`};
  root.innerHTML=`${C.root?'':'<div class="top"><button class="btn ghost" id="cx">← Back</button><span class="sp"></span></div>'}<h2>♟️ Chess</h2><p class="sub">Play the family from any device. Make a move whenever you're free; they get a turn alert.</p>
- <div class="row"><button class="btn" id="cnew">＋ New game</button><button class="btn ghost" id="clearn">📘 Learn the pieces</button></div>
+ ${C.recordFor?recordHtml(C.recordFor):''}${C.kid?trophyHtml():''}
+ ${C.recordFor?'<h3>♟️ Your own games</h3>':''}<div class="row"><button class="btn" id="cnew">＋ New game</button><button class="btn ghost" id="clearn">📘 Learn the pieces</button></div>
  ${mine.length?`<h3>Your move (${mine.length})</h3>${mine.map(row).join('')}`:''}
  ${wait.length?`<h3>Waiting</h3>${wait.map(row).join('')}`:''}
  ${done.length?`<h3>Finished</h3>${done.map(row).join('')}`:''}
  ${!L.length?'<p class="note" style="text-align:center">No games yet. Start one with someone in your family, or practise against the computer.</p>':''}`;
  if(q('#cx'))q('#cx').onclick=()=>C.exit();q('#cnew').onclick=newGame;q('#clearn').onclick=()=>learn('p');
- root.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openGame(b.dataset.g))}
-function resultText(g){if(g.result==='1/2')return'🤝 Draw';const wonW=g.result==='1-0';const winner=wonW?g.white:g.black;return(winner===C.me?'🏆 You won':'Won by '+nameOf(g,winner))+(g.reason?' ('+g.reason+')':'')}
+ root.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openGame(b.dataset.g));root.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>replayView(b.dataset.rp,lobby));const rs=q('#rshow');if(rs)rs.onclick=()=>{SHOWALL=!SHOWALL;lobby()}}
+function resultText(g){if(g.result==='1/2')return'🤝 Draw'+(g.reason?' ('+g.reason+')':'');const wonW=g.result==='1-0';const winner=wonW?g.white:g.black;if(winner!==C.me&&C.kid)return'💪 Good game! Play again?';return(winner===C.me?'🏆 You won':'Won by '+nameOf(g,winner))+(g.reason?' ('+g.reason+')':'')}
 function newGame(){let opp=null,lvl='easy',col='random';const M=C.members().filter(m=>m.id!==C.me);
  const draw=()=>{root.innerHTML=`<div class="top"><button class="btn ghost" id="cb">← Back</button></div><h2>New game</h2><h3>Play against</h3>
  <div class="ch-pick">${M.map(m=>`<button class="chc ${opp===m.id?'on':''}" data-o="${m.id}"><span>${m.icon}</span>${esc(m.name)}</button>`).join('')}<button class="chc ${opp==='ai'?'on':''}" data-o="ai"><span>🤖</span>Computer</button></div>
@@ -109,14 +110,15 @@ function board(msg){const g=G,R=replay(g.moves),st=R.st;const mc=myColor(g),myTu
  <div class="ch-board">${cells}</div>
  <div class="ch-pl"><b>${mc==='w'?'♔':'♚'} ${esc(C.myName)} (you)</b><span class="ch-caps">${caps[oppC].join('')}</span></div>
  <p class="ch-msg" id="cmsg">${msg?esc(msg):''}</p>
- <div class="row">${myTurn?'<button class="btn ghost" id="chint">💡 Hint</button>':''}${g.ai&&!g.result&&(g.moves||[]).length>=2?'<button class="btn ghost" id="cundo">↶ Undo</button>':''}${!g.result?'<button class="btn ghost" id="cres">🏳️ Resign</button>':`<button class="btn" id="cagain">🔁 Rematch</button>`}<button class="btn ghost" id="cflip">🔄 Flip board</button></div>
+ <div class="row">${myTurn?'<button class="btn ghost" id="chint">💡 Hint</button>':''}${g.ai&&!g.result&&(g.moves||[]).length>=2?'<button class="btn ghost" id="cundo">↶ Undo</button>':''}${!g.result?'<button class="btn ghost" id="cres">🏳️ Resign</button>':`<button class="btn" id="cagain">🔁 Rematch</button><button class="btn ghost" id="crp">🎬 Replay</button>`}<button class="btn ghost" id="cflip">🔄 Flip board</button></div>
  ${chatHtml(g)}
  ${R.sans.length?`<p class="note ch-moves">${R.sans.map((s,i)=>i%2===0?`<b>${i/2+1}.</b> ${s}`:s).join(' ')}</p>`:''}`;
  q('#cb').onclick=lobby;q('#cflip').onclick=()=>{flip=!flip;board()};bindChat(g);
  root.querySelectorAll('.ch-sq').forEach(b=>b.onclick=()=>tap(+b.dataset.s));
  if(q('#chint'))q('#chint').onclick=()=>{const m=hintMove(st);if(!m)return;sel=m.from;board(`💡 Try moving your ${PNAME[st.b[m.from].toLowerCase()]} on ${sqName(m.from)}.`);C.say('Try moving your '+PNAME[st.b[m.from].toLowerCase()])};
  if(q('#cundo'))q('#cundo').onclick=()=>{const n=(g.moves.length%2===0)?2:1;g.moves=g.moves.slice(0,-n);g.updated=Date.now();C.save(g);sel=null;board()};
- if(q('#cres'))q('#cres').onclick=()=>{const b=q('#cres');if(b.dataset.arm){g.result=mc==='w'?'0-1':'1-0';g.reason='resigned';g.updated=Date.now();C.save(g);if(!g.ai)C.notify(`♟️ ${C.myName} resigned`,`You won the chess game!`,'chess-'+g.id);board();return}b.dataset.arm=1;b.textContent='Sure? Tap again'};
+ if(q('#cres'))q('#cres').onclick=()=>{const b=q('#cres');if(b.dataset.arm){g.result=mc==='w'?'0-1':'1-0';g.reason='resigned';g.by_res=C.me;g.updated=g.ended=Date.now();C.save(g);if(!g.ai)C.notify(`♟️ ${C.myName} resigned`,`You won the chess game!`,'chess-'+g.id);board();return}b.dataset.arm=1;b.textContent='Sure? Tap again'};
+ if(q('#crp'))q('#crp').onclick=()=>replayView(g.id,()=>openGame(g.id));
  if(q('#cagain'))q('#cagain').onclick=()=>{const ng={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),white:g.black,black:g.white,ai:g.ai,moves:[],result:null,created:Date.now(),updated:Date.now(),by:C.me};C.save(ng);if(!g.ai)C.notify(`♟️ ${C.myName} wants a rematch!`,'A new chess game is waiting.','chessnew-'+ng.id);openGame(ng.id)}}
 /* in-game chat between the two players */
 let DRAFT='',DFOCUS=false;
@@ -131,6 +133,48 @@ function bindChat(g){if(g.ai||!q('#ccf'))return;const cl=q('#ccl');cl.scrollTop=
  const send=t=>{t=String(t||'').trim().slice(0,200);if(!t)return;const ng=C.get(g.id)||g;ng.chat=[...(ng.chat||[]),{from:C.me,name:C.myName,text:t,at:Date.now()}].slice(-60);ng.seen=Object.assign({},ng.seen,{[C.me]:ng.chat.length});ng.updated=Date.now();C.save(ng);G=ng;
   DRAFT='';C.notify(`♟️💬 ${C.myName}`,t,'chesschat-'+g.id);board()};
  q('#ccf').onsubmit=e=>{e.preventDefault();send(q('#cchat').value)};root.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>send(b.dataset.qr))}
+/* ---------- records (Parent corner) and trophies (kids) ---------- */
+let SHOWALL=false;
+const RANK=g=>g.ai==='hard'?5:g.ai==='medium'?3:g.ai==='easy'?1:4;
+function howText(g,pid){const won=(g.result==='1-0'&&g.white===pid)||(g.result==='0-1'&&g.black===pid),opp=g.white===pid?g.black:g.white,on=nameOf(g,opp);
+ if(g.result==='1/2')return{icon:'🤝',t:`Draw with ${on}`,how:g.reason==='stalemate'?'stalemate (no legal moves, but not in check)':g.reason};
+ if(won)return{icon:'🏆',t:`Beat ${on}`,how:g.reason==='checkmate'?'by checkmate':g.reason==='resigned'?`${on} resigned`:g.reason};
+ return{icon:'💪',t:`Lost to ${on}`,how:g.reason==='checkmate'?'checkmated':g.reason==='resigned'?'resigned':g.reason}}
+function fmtD(t){return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+function statsFor(pid){const L=C.list().filter(g=>(g.white===pid||g.black===pid)&&g.result).sort((a,b)=>(b.ended||b.updated||0)-(a.ended||a.updated||0));
+ const won=g=>(g.result==='1-0'&&g.white===pid)||(g.result==='0-1'&&g.black===pid);const rec=list=>({w:list.filter(won).length,d:list.filter(g=>g.result==='1/2').length,l:list.filter(g=>g.result!=='1/2'&&!won(g)).length});
+ const fam=L.filter(g=>!g.ai),cpu={easy:L.filter(g=>g.ai==='easy'),medium:L.filter(g=>g.ai==='medium'),hard:L.filter(g=>g.ai==='hard')};
+ const wins=L.filter(won);const best=wins.slice().sort((a,b)=>RANK(b)-RANK(a)||(b.ended||0)-(a.ended||0))[0];const longest=L.slice().sort((a,b)=>(b.moves||[]).length-(a.moves||[]).length)[0];
+ return{L,fam:rec(fam),cpu:{easy:rec(cpu.easy),medium:rec(cpu.medium),hard:rec(cpu.hard)},wins,best,longest,mates:wins.filter(g=>g.reason==='checkmate').length,last5:L.slice(0,5).map(g=>howText(g,pid).icon),open:C.list().filter(g=>(g.white===pid||g.black===pid)&&!g.result).length,won}}
+function recordHtml(pid){const m=C.members().find(x=>x.id===pid);if(!m)return'';const S=statsFor(pid);const n=m.name;
+ const r=x=>`<b>${x.w}</b> won · <b>${x.l}</b> lost · <b>${x.d}</b> drawn`;
+ const rows=(SHOWALL?S.L:S.L.slice(0,8)).map(g=>{const h=howText(g,pid);return`<button class="ch-row" data-rp="${g.id}"><span class="ch-av">${h.icon}</span><span style="flex:1;min-width:0"><b>${esc(h.t)}</b><small>${fmtD(g.ended||g.updated)} · ${esc(h.how)} · ${(g.moves||[]).length} moves</small></span><span title="Replay">🎬</span></button>`}).join('');
+ return`<div class="card prog ch-rec"><h3>📊 ${esc(n)}'s chess</h3>
+ ${S.L.length?`<div class="ch-stats"><div><small>Family games</small>${r(S.fam)}</div><div><small>vs Computer</small>${['easy','medium','hard'].filter(l=>S.cpu[l].w+S.cpu[l].l+S.cpu[l].d).map(l=>`${{easy:'🐣',medium:'🦊',hard:'🦁'}[l]} ${r(S.cpu[l])}`).join('<br>')||'none yet'}</div></div>
+ <p class="gr" style="margin:10px 0 4px">✅ <b>${S.L.length}</b> game${S.L.length>1?'s':''} finished${S.open?`, ${S.open} in progress`:''} · ♚ <b>${S.mates}</b> checkmate${S.mates===1?'':'s'} delivered</p>
+ ${S.best?`<p class="gr" style="margin:4px 0">⭐ Best win: vs ${esc(nameOf(S.best,S.best.white===pid?S.best.black:S.best.white))} on ${fmtD(S.best.ended||S.best.updated)}</p>`:''}
+ ${S.longest?`<p class="gr" style="margin:4px 0">⏱️ Longest game: ${(S.longest.moves||[]).length} moves</p>`:''}
+ <p class="gr" style="margin:4px 0">Last games: ${S.last5.join(' ')} <small class="note">(newest first)</small></p>
+ <h3 style="margin-top:12px">Games</h3>${rows}${S.L.length>8?`<button class="linkb" id="rshow">${SHOWALL?'Show fewer':'Show all '+S.L.length}</button>`:''}<p class="note">Tap a game to replay it move by move.</p>`
+ :`<p class="note">${esc(n)} hasn't finished a chess game yet.${S.open?` ${S.open} game${S.open>1?'s are':' is'} in progress.`:''}</p>`}</div>`}
+function trophyHtml(){const S=statsFor(C.me);if(!S.wins.length)return'';return`<div class="card prog ch-rec"><h3>🏆 My trophies</h3><p class="gr" style="margin:0 0 6px">You've won <b>${S.wins.length}</b> game${S.wins.length>1?'s':''}!${S.mates?` ${S.mates} by checkmate ♚`:''}</p><div class="ch-trophies">${S.wins.slice(0,12).map(g=>`<button class="ch-tro" data-rp="${g.id}" title="Replay"><span>🏆</span><small>vs ${esc(nameOf(g,g.white===C.me?g.black:g.white))}<br>${fmtD(g.ended||g.updated)}</small></button>`).join('')}</div></div>`}
+/* ---------- replay a game move by move ---------- */
+function replayView(id,back){const g=C.get(id);if(!g){back();return}const R=replay(g.moves);const N=R.hist.length-1;let i=N,timer=null;const fl=g.black===(C.recordFor||C.me)&&g.white!==(C.recordFor||C.me);C.setView(null);
+ const draw=()=>{const st=R.hist[i],u=i?g.moves[i-1]:null;const lf=u?sqIdx(u.slice(0,2)):-1,lt=u?sqIdx(u.slice(2,4)):-1;const chk=inCheck(st,st.turn)?kingSq(st,st.turn):-1;
+  let cells='';for(let vi=0;vi<64;vi++){const k=fl?63-vi:vi,r=k>>3,f=k&7,p=st.b[k];cells+=`<div class="ch-sq ${(r+f)%2?'dk':'lt'} ${k===lf||k===lt?'last':''} ${k===chk?'chk':''}">${p?`<span class="pc ${isW(p)?'w':'b'}">${GLYPH[p.toLowerCase()]}</span>`:''}</div>`}
+  const top=fl?g.white:g.black,bot=fl?g.black:g.white;
+  root.innerHTML=`<div class="top"><button class="btn ghost" id="rb">← Back</button><span class="sp"></span><span class="pill">🎬 Replay</span></div>
+  <p class="sub" style="text-align:center;margin:4px 0">${fmtD(g.ended||g.updated||g.created)} · ${esc(nameOf(g,g.white))} (White) vs ${esc(nameOf(g,g.black))} (Black)</p>
+  <div class="ch-pl"><b>${top===g.white?'♔':'♚'} ${esc(nameOf(g,top))}</b></div><div class="ch-board ch-demo">${cells}</div><div class="ch-pl"><b>${bot===g.white?'♔':'♚'} ${esc(nameOf(g,bot))}</b></div>
+  <p class="ch-msg">${i===0?'Starting position':`Move ${i} of ${N}: ${i%2?'White':'Black'} played <b>${esc(R.sans[i-1])}</b>`}${i===N&&g.result?` · ${esc(g.result==='1/2'?'Draw':nameOf(g,g.result==='1-0'?g.white:g.black)+' won')} (${esc(g.reason||'')})`:''}</p>
+  <input type="range" id="rsl" min="0" max="${N}" value="${i}" class="ch-slider" aria-label="Move">
+  <div class="row bkc"><button class="btn ghost" id="r0" aria-label="Start">⏮</button><button class="btn ghost" id="rp" aria-label="Back one move">◀</button><button class="btn" id="rplay">${timer?'⏸ Pause':'▶ Play'}</button><button class="btn ghost" id="rn" aria-label="Forward one move">▶</button><button class="btn ghost" id="re" aria-label="End">⏭</button></div>
+  <p class="note ch-moves">${R.sans.map((s,j)=>`${j%2===0?`<b>${j/2+1}.</b> `:''}<span class="ch-mv ${j===i-1?'on':''}" data-mv="${j+1}">${esc(s)}</span>`).join(' ')}</p>`;
+  const go=n=>{i=Math.max(0,Math.min(N,n));draw()};const stop=()=>{clearInterval(timer);timer=null};
+  q('#rb').onclick=()=>{stop();back()};q('#r0').onclick=()=>{stop();go(0)};q('#re').onclick=()=>{stop();go(N)};q('#rp').onclick=()=>{stop();go(i-1)};q('#rn').onclick=()=>{stop();go(i+1)};
+  q('#rsl').oninput=e=>{stop();go(+e.target.value)};root.querySelectorAll('[data-mv]').forEach(x=>x.onclick=()=>{stop();go(+x.dataset.mv)});
+  q('#rplay').onclick=()=>{if(timer){stop();draw();return}if(i>=N)i=0;timer=setInterval(()=>{if(!document.body.contains(root)||!q('#rplay')){stop();return}if(i>=N){stop();draw();return}i++;draw()},1100);draw()}};
+ i=0;draw()}
 function tap(i){const g=G;if(g.result||toMove(g)!==C.me||thinking)return;const st=replay(g.moves).st;const lm=legal(st);const p=st.b[i];
  if(sel!=null){const ms=lm.filter(m=>m.from===sel&&m.to===i);if(ms.length){if(ms.length>1)return promo(ms);return play(ms[0])}}
  if(p&&colorOf(p)===st.turn){sel=i;const n=lm.filter(m=>m.from===i).length;board(n?'':`That ${PNAME[p.toLowerCase()]} can't move right now.`)}else{sel=null;board()}}
@@ -138,14 +182,14 @@ function promo(ms){const ov=document.createElement('div');ov.className='ov';cons
  ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ov.remove();play(ms.find(m=>m.promo===b.dataset.p))})}
 function play(m){const g=C.get(G.id)||G;const R0=replay(g.moves);if(toMove(g)!==C.me){G=g;board('The board changed. Have another look!');return}
  const s=san(R0.st,m);g.moves=[...(g.moves||[]),uci(m)];g.updated=Date.now();g.lastSan=s;sel=null;
- const R=replay(g.moves),o=outcome(R);if(o){g.result=o.result;g.reason=o.reason}C.save(g);G=g;C.sfx(o?'win':'move');
+ const R=replay(g.moves),o=outcome(R);if(o){g.result=o.result;g.reason=o.reason;g.ended=Date.now()}C.save(g);G=g;C.sfx(o?'win':'move');
  if(o)finish(g);else if(!g.ai){const opp=toMove(g);C.notify(`♟️ Your move, ${nameOf(g,opp)}!`,`${C.myName} played ${s}.`,'chess-'+g.id)}
  board(o?resultText(g):'');maybeAI()}
 function finish(g){const iWon=(g.result==='1-0'&&g.white===C.me)||(g.result==='0-1'&&g.black===C.me);
  if(iWon){C.say('Checkmate! You won!');if(!g.ai||g.ai!=='easy')C.award(g.id)}else if(g.result==='1/2')C.say('It is a draw. Good game!');
  if(!g.ai)C.notify(`♟️ Game over`,`${C.myName} vs ${nameOf(g,g.white===C.me?g.black:g.white)}: ${g.result==='1/2'?'draw':(iWon?C.myName+' won':'you won')} (${g.reason}).`,'chess-'+g.id)}
 function maybeAI(){const g=G;if(!g||!g.ai||g.result||toMove(g)!=='ai'||thinking)return;thinking=true;board();
- setTimeout(()=>{const R=replay(g.moves);const m=bestMove(R.st,g.ai);thinking=false;if(!m){board();return}const s=san(R.st,m);g.moves=[...g.moves,uci(m)];g.updated=Date.now();g.lastSan=s;const o=outcome(replay(g.moves));if(o){g.result=o.result;g.reason=o.reason}C.save(g);C.sfx('move');if(o)finish(g);if(G&&G.id===g.id)board(o?resultText(g):'Computer played '+s+'.')},350)}
+ setTimeout(()=>{const R=replay(g.moves);const m=bestMove(R.st,g.ai);thinking=false;if(!m){board();return}const s=san(R.st,m);g.moves=[...g.moves,uci(m)];g.updated=Date.now();g.lastSan=s;const o=outcome(replay(g.moves));if(o){g.result=o.result;g.reason=o.reason;g.ended=Date.now()}C.save(g);C.sfx('move');if(o)finish(g);if(G&&G.id===g.id)board(o?resultText(g):'Computer played '+s+'.')},350)}
 /* lessons */
 const LESSONS={p:'Pawns move forward one square. On their very first move they can jump two. They capture one square diagonally forward. Reach the other side and it becomes a new piece!',
  n:'Knights jump in an L shape: two squares one way, then one square to the side. They are the only piece that can jump over others.',
@@ -160,6 +204,6 @@ function learn(t){C.setView(null);const st={b:Array(64).fill(''),turn:'w',cast:'
  <div class="seg sm" style="flex-wrap:wrap">${'pnbrqk'.split('').map(x=>`<button data-t="${x}" class="${x===t?'on':''}">${GLYPH[x]} ${PNAME[x]}</button>`).join('')}</div>
  <div class="ch-board ch-demo">${cells}</div><p class="gr" style="margin-top:12px">${LESSONS[t]}</p><p class="note">The dots show every square the ${PNAME[t]} can move to.${t==='p'?' The black pawn can be captured.':''}</p>`;
  q('#cb').onclick=lobby;root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>learn(b.dataset.t));C.say(PNAME[t]+'. '+LESSONS[t])}
-window.QNChess={start(ctx){C=ctx;root=(ctx.root&&document.querySelector(ctx.root))||document.getElementById('app');thinking=false;sel=null;if(ctx.open)openGame(ctx.open);else lobby()},
+window.QNChess={start(ctx){C=ctx;SHOWALL=false;root=(ctx.root&&document.querySelector(ctx.root))||document.getElementById('app');thinking=false;sel=null;if(ctx.open)openGame(ctx.open);else lobby()},
  _engine:{initial,legal,make,san,uci,replay,outcome,bestMove,inCheck,sqIdx,sqName}};
 })();
