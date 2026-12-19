@@ -1005,7 +1005,7 @@ function stopAloud(){SAYN++;try{if(TTS)TTS.stop()}catch(e){}try{speechSynthesis.
 
 /* 🎙️ talk-to-type: a mic button beside text boxes (not spelling answers) */
 (function(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
- const SEL='#chatin,#wnew,#hname,#evt,#evn,#ctitle,.cm-in,#fbtitle';let live=null;
+ const SEL='#chatin,#wnew,#hname,#evt,#evn,#ctitle,.cm-in,#fbtitle,#cchat';let live=null;
  const add=inp=>{if(inp.dataset.micd)return;inp.dataset.micd=1;const b=document.createElement('button');b.type='button';b.className='micb';b.title='Talk to type';b.setAttribute('aria-label','Talk to type');b.textContent='🎙️';
   b.onclick=e=>{e.preventDefault();if(live){try{live.stop()}catch(x){}return}
    const r=new SR();r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;const base=inp.value?inp.value.replace(/\s*$/,' '):'';live=r;b.classList.add('on');b.textContent='🔴';
@@ -1107,7 +1107,7 @@ async function launchFlip(k){if(!zoneState(k).open){zoneScreen(k);return}
   started:()=>{if(!PLAY)startPlay(k,'flip',()=>end())},exit:()=>end()})}
 /* ---------- Chess (chess.js): family games by turns from any device, anytime ---------- */
 function chessMembers(){return[...(S.parents||[]).map(p=>({id:'p:'+p.name,name:p.name,icon:'🧑'})),...['g4','g1'].filter(k=>S.kids[k]).map(k=>({id:k,name:S.kids[k].name,icon:S.kids[k].grade<=1?'👧':'👦'}))]}
-function chessTurns(pid){try{return Object.values(S.chess||{}).filter(g=>g&&!g.result&&((g.moves||[]).length%2===0?g.white:g.black)===pid).length}catch(e){return 0}}
+function chessTurns(pid){try{return Object.values(S.chess||{}).filter(g=>g&&(g.white===pid||g.black===pid)&&((!g.result&&((g.moves||[]).length%2===0?g.white:g.black)===pid)||((g.chat||[]).length>(((g.seen||{})[pid])||0)))).length}catch(e){return 0}}
 async function launchChess(k,open){try{await loadScript('chess.js')}catch(e){$('#app').innerHTML=`<div class="done card"><h2>Chess couldn't load</h2><p class="sub">Check the internet connection and try again.</p><div class="row"><button class="btn" id="zb">Back</button></div></div>`;$('#zb').onclick=()=>k?kidScreen(k):parent();return}
  stopPlay();VIEW=null;S.chess=S.chess||{};const me=k||('p:'+WHO),myName=k?S.kids[k].name:WHO;
  window.QNChess.start({me,myName,open,members:chessMembers,

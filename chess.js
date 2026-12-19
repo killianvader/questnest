@@ -76,7 +76,7 @@ const myColor=g=>g.white===C.me?'w':g.black===C.me?'b':null;
 const toMove=g=>{if(g.result)return null;return(g.moves||[]).length%2===0?g.white:g.black};
 function lobby(){C.setView(lobby);G=null;const L=C.list().filter(g=>g.white===C.me||g.black===C.me).sort((a,b)=>(b.updated||0)-(a.updated||0));
  const mine=L.filter(g=>toMove(g)===C.me),wait=L.filter(g=>!g.result&&toMove(g)!==C.me),done=L.filter(g=>g.result).slice(0,6);
- const row=g=>{const opp=g.white===C.me?g.black:g.white;const mc=myColor(g);return`<button class="ch-row" data-g="${g.id}"><span class="ch-av">${mc==='w'?'♔':'♚'}</span><span style="flex:1;min-width:0"><b>vs ${esc(nameOf(g,opp))}</b><small>${g.result?resultText(g):toMove(g)===C.me?'♟️ Your move':'Waiting for '+esc(nameOf(g,toMove(g)))} · ${(g.moves||[]).length} moves · ${ago(g.updated||g.created)}</small></span><span>▶</span></button>`};
+ const row=g=>{const opp=g.white===C.me?g.black:g.white;const mc=myColor(g);return`<button class="ch-row" data-g="${g.id}"><span class="ch-av">${mc==='w'?'♔':'♚'}</span><span style="flex:1;min-width:0"><b>vs ${esc(nameOf(g,opp))}${unreadChat(g)?` <span class="ubadge">💬 ${unreadChat(g)}</span>`:''}</b><small>${g.result?resultText(g):toMove(g)===C.me?'♟️ Your move':'Waiting for '+esc(nameOf(g,toMove(g)))} · ${(g.moves||[]).length} moves · ${ago(g.updated||g.created)}</small></span><span>▶</span></button>`};
  root.innerHTML=`<div class="top"><button class="btn ghost" id="cx">← Back</button><span class="sp"></span></div><h2>♟️ Chess</h2><p class="sub">Play the family from any device. Make a move whenever you're free; they get a turn alert.</p>
  <div class="row"><button class="btn" id="cnew">＋ New game</button><button class="btn ghost" id="clearn">📘 Learn the pieces</button></div>
  ${mine.length?`<h3>Your move (${mine.length})</h3>${mine.map(row).join('')}`:''}
@@ -110,13 +110,27 @@ function board(msg){const g=G,R=replay(g.moves),st=R.st;const mc=myColor(g),myTu
  <div class="ch-pl"><b>${mc==='w'?'♔':'♚'} ${esc(C.myName)} (you)</b><span class="ch-caps">${caps[oppC].join('')}</span></div>
  <p class="ch-msg" id="cmsg">${msg?esc(msg):''}</p>
  <div class="row">${myTurn?'<button class="btn ghost" id="chint">💡 Hint</button>':''}${g.ai&&!g.result&&(g.moves||[]).length>=2?'<button class="btn ghost" id="cundo">↶ Undo</button>':''}${!g.result?'<button class="btn ghost" id="cres">🏳️ Resign</button>':`<button class="btn" id="cagain">🔁 Rematch</button>`}<button class="btn ghost" id="cflip">🔄 Flip board</button></div>
+ ${chatHtml(g)}
  ${R.sans.length?`<p class="note ch-moves">${R.sans.map((s,i)=>i%2===0?`<b>${i/2+1}.</b> ${s}`:s).join(' ')}</p>`:''}`;
- q('#cb').onclick=lobby;q('#cflip').onclick=()=>{flip=!flip;board()};
+ q('#cb').onclick=lobby;q('#cflip').onclick=()=>{flip=!flip;board()};bindChat(g);
  root.querySelectorAll('.ch-sq').forEach(b=>b.onclick=()=>tap(+b.dataset.s));
  if(q('#chint'))q('#chint').onclick=()=>{const m=hintMove(st);if(!m)return;sel=m.from;board(`💡 Try moving your ${PNAME[st.b[m.from].toLowerCase()]} on ${sqName(m.from)}.`);C.say('Try moving your '+PNAME[st.b[m.from].toLowerCase()])};
  if(q('#cundo'))q('#cundo').onclick=()=>{const n=(g.moves.length%2===0)?2:1;g.moves=g.moves.slice(0,-n);g.updated=Date.now();C.save(g);sel=null;board()};
  if(q('#cres'))q('#cres').onclick=()=>{const b=q('#cres');if(b.dataset.arm){g.result=mc==='w'?'0-1':'1-0';g.reason='resigned';g.updated=Date.now();C.save(g);if(!g.ai)C.notify(`♟️ ${C.myName} resigned`,`You won the chess game!`,'chess-'+g.id);board();return}b.dataset.arm=1;b.textContent='Sure? Tap again'};
  if(q('#cagain'))q('#cagain').onclick=()=>{const ng={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),white:g.black,black:g.white,ai:g.ai,moves:[],result:null,created:Date.now(),updated:Date.now(),by:C.me};C.save(ng);if(!g.ai)C.notify(`♟️ ${C.myName} wants a rematch!`,'A new chess game is waiting.','chessnew-'+ng.id);openGame(ng.id)}}
+/* in-game chat between the two players */
+let DRAFT='',DFOCUS=false;
+const QUICK=['Good move! 👍','Your turn! ⏰','Oops! 😅','Hmm, thinking… 🤔','Nice try! 💪','Good game! 🤝'];
+function unreadChat(g){const n=(g.chat||[]).length,seen=((g.seen||{})[C.me])||0;return Math.max(0,n-seen)}
+function chatHtml(g){if(g.ai)return'';const L=(g.chat||[]).slice(-30);
+ return`<div class="card ch-chat"><h3 style="margin:0 0 6px">💬 Game chat</h3><div class="ch-cl" id="ccl">${L.length?L.map(m=>`<div class="ch-cm ${m.from===C.me?'me':''}"><b>${esc(m.name)}</b> ${esc(m.text)}</div>`).join(''):'<p class="note" style="margin:0">Say hi to your opponent!</p>'}</div>
+ <div class="ch-qr">${QUICK.map(t=>`<button class="pill" data-qr="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+ <form id="ccf" class="ch-cf"><input id="cchat" maxlength="200" placeholder="Message ${esc(nameOf(g,g.white===C.me?g.black:g.white))}…" autocomplete="off"><button class="btn">Send</button></form></div>`}
+function bindChat(g){if(g.ai||!q('#ccf'))return;const cl=q('#ccl');cl.scrollTop=cl.scrollHeight;const inp=q('#cchat');inp.value=DRAFT;inp.oninput=()=>{DRAFT=inp.value};inp.onfocus=()=>{DFOCUS=true};inp.onblur=()=>{DFOCUS=false};if(DFOCUS){try{inp.focus({preventScroll:true})}catch(x){}}
+ if(unreadChat(g)){g.seen=Object.assign({},g.seen,{[C.me]:(g.chat||[]).length});C.save(g)}
+ const send=t=>{t=String(t||'').trim().slice(0,200);if(!t)return;const ng=C.get(g.id)||g;ng.chat=[...(ng.chat||[]),{from:C.me,name:C.myName,text:t,at:Date.now()}].slice(-60);ng.seen=Object.assign({},ng.seen,{[C.me]:ng.chat.length});ng.updated=Date.now();C.save(ng);G=ng;
+  DRAFT='';C.notify(`♟️💬 ${C.myName}`,t,'chesschat-'+g.id);board()};
+ q('#ccf').onsubmit=e=>{e.preventDefault();send(q('#cchat').value)};root.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>send(b.dataset.qr))}
 function tap(i){const g=G;if(g.result||toMove(g)!==C.me||thinking)return;const st=replay(g.moves).st;const lm=legal(st);const p=st.b[i];
  if(sel!=null){const ms=lm.filter(m=>m.from===sel&&m.to===i);if(ms.length){if(ms.length>1)return promo(ms);return play(ms[0])}}
  if(p&&colorOf(p)===st.turn){sel=i;const n=lm.filter(m=>m.from===i).length;board(n?'':`That ${PNAME[p.toLowerCase()]} can't move right now.`)}else{sel=null;board()}}
