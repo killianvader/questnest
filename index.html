@@ -433,6 +433,33 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;b
 @keyframes btw{50%{opacity:.25}}@keyframes brain{to{transform:translateY(40px)}}@keyframes bsnow{to{transform:translateY(80px) translateX(10px)}}
 @keyframes bflash{0%,92%{opacity:0}93%,97%{opacity:1}}@keyframes bspin{to{transform:rotate(360deg)}}@keyframes bglow{50%{filter:drop-shadow(0 0 8px #fff6a0)}}@keyframes bpop{from{transform:scale(0)}to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.bart *{animation:none!important}}
+
+/* chess */
+.ch-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;max-width:560px;margin:6px auto;aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 6px 0 #7a5a3a,0 10px 24px rgba(0,0,0,.18);border:4px solid #7a5a3a;touch-action:manipulation}
+.ch-sq{position:relative;border:0;padding:0;margin:0;min-height:0;min-width:0;width:100%;height:100%;border-radius:0;display:grid;place-items:center;cursor:pointer;font:inherit;box-shadow:none;overflow:hidden}
+.ch-sq.lt{background:#f0d9b5}.ch-sq.dk{background:#b58863}
+.ch-sq.last.lt{background:#f6eb72}.ch-sq.last.dk{background:#dcc34b}
+.ch-sq.sel{box-shadow:inset 0 0 0 4px #3d6bff}
+.ch-sq.chk{background:radial-gradient(circle,#ff4d4d 0%,#e33 35%,transparent 75%)!important}
+.ch-sq.tg::after{content:'';width:30%;height:30%;border-radius:50%;background:rgba(30,30,30,.32);position:absolute}
+.ch-sq.cap::after{content:'';position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(30,30,30,.32)}
+.pc{font-size:clamp(24px,8.4vw,54px);line-height:1;pointer-events:none;font-family:"DejaVu Sans","Segoe UI Symbol","Apple Symbols",serif}
+.pc.w{color:#fff;text-shadow:0 0 1px #000,0 0 2px #000,1px 1px 0 #3a2a1a,-1px -1px 0 #3a2a1a,1px -1px 0 #3a2a1a,-1px 1px 0 #3a2a1a}
+.pc.b{color:#1d1726;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.ch-sq .cf,.ch-sq .cr{position:absolute;font-style:normal;font-size:10px;font-weight:800;opacity:.65;color:#3a2a1a;pointer-events:none}
+.ch-sq .cf{right:3px;bottom:1px}.ch-sq .cr{left:3px;top:1px}
+.ch-pl{display:flex;justify-content:space-between;align-items:center;max-width:560px;margin:8px auto 0;gap:8px}
+.ch-pl b{font-size:17px}.ch-caps{font-size:18px;letter-spacing:-2px;opacity:.75;text-align:right}
+.ch-msg{text-align:center;font-weight:800;min-height:1.3em;margin:6px 0}
+.ch-moves{max-width:560px;margin:10px auto;line-height:1.7;word-spacing:3px}
+.ch-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:12px 14px;margin:8px 0;box-shadow:0 4px 0 var(--line);font:inherit;color:var(--ink)}
+.ch-row small{display:block;color:var(--soft);font-weight:700;font-size:13.5px}
+.ch-av{font-size:34px;line-height:1}
+.ch-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.ch-promo{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.ch-promo button{background:#f0d9b5;border-radius:14px;padding:8px 0;display:flex;flex-direction:column;align-items:center;color:#2a2340}
+.ch-promo small{font-weight:800}
+.ch-demo{max-width:420px;pointer-events:none}
 </style>
 <style>
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(fonts/fredoka-latin-500-normal.woff2) format('woff2')}
