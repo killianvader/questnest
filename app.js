@@ -578,7 +578,7 @@ function evForm(me,isParent,back){const M=members(),mine=isParent?'p:'+WHO:me;le
   logChange(who.has('fam')?'all':([...who].find(x=>x==='g4'||x==='g1')||'all'),`Calendar: added “${title}” on ${date}${start?' at '+fmtT(start):''}`,by);
   save();ov.remove();CAL.sel=date;CAL.m=date.slice(0,7);calView(me,isParent,back)};
  setTimeout(()=>q('#evt').focus(),50)}
-function todayEventsHtml(k){const L=evOn(today(),k);if(!L.length)return'';return`<div class="calw" style="background:#fff7e6;color:#2a2340"><b>📅 Today</b>${L.map(e=>`<div>${e.e||'📅'} ${esc(e.title)}${e.allDay?'':' · '+fmtT(e.start)}</div>`).join('')}</div>`}
+function todayEventsHtml(k){const L=evOn(today(),k);if(!L.length)return'';return`<div class="calw" style="background:var(--actbg);color:var(--ink)"><b>📅 Today</b>${L.map(e=>`<div>${e.e||'📅'} ${esc(e.title)}${e.allDay?'':' · '+fmtT(e.start)}</div>`).join('')}</div>`}
 function accountCard(){const A=window.QN&&window.QN.account;if(!A)return'';
  return`<div class="card prog" id="acctcard"><h3>👤 Account</h3><p class="gr">Signed in as <b>${esc(A.email()||'')}</b>${A.familyName()?` · Family: <b>${esc(A.familyName())}</b>`:''}</p>
  <div class="row" style="justify-content:flex-start"><button class="btn" id="acinv">➕ Invite another parent</button><button class="btn ghost" id="acout">Sign out of this device</button></div><p class="gr" id="acmsg"></p>
