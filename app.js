@@ -607,7 +607,7 @@ function home(){WHO='';stopPlay();VIEW=home;clearInterval(timerI);kid=null;docum
 function syncHelp(){const msg={synced:'Everything on this device is shared with your other devices. Changes show up on the others within a few seconds.',syncing:'Sending your latest changes to your other devices.',connecting:'Connecting to your shared family data…',slow:'Still trying to reach your shared family data. Check the internet connection, changes are saved on this device and will sync when it connects.',offline:'Can\'t reach the shared data right now. Changes are saved on this device and will sync when the connection is back.',readonly:'You can see the shared data but not change it. Sign out and sign in again.',full:'The family storage is full. Contact QuestNest support.',local:'This device isn\'t syncing: changes stay on this device only. Check the internet connection, then close and reopen QuestNest. If it continues, sign out and sign in again.'}[SY.state]||'';const ov=overlay(`<h3>${esc(syncLabel())}</h3><p class="gr">${esc(msg)}</p><p class="note">Details: ${esc(SY.diag||'')} · AI helper (stories & photos) ${SY.sampleOk?'available':'not available on this device'} · app v36</p><div class="row">${SY.db?'':'<button class="btn ghost" id="shr">Try again</button>'}<button class="btn" id="shx">OK</button></div>`);ov.querySelector('#shx').onclick=()=>ov.remove();const r=ov.querySelector('#shr');if(r)r.onclick=()=>{ov.remove();connectSync()}}
 const KTAB={},KGOAL={};
 function nextStepHtml(k,D,nextI,locked,full,qn){const w=stepReqOf(k);
- if(nextI>=0){const st=STEPS[nextI];if(st[0]==='learn'&&!locked)return`<button class="card nextc" id="nextgo"><span class="ni">⭐</span><span><small>Next</small><b>Pick a learning quest</b></span><span>▼</span></button>`;
+ if(nextI>=0){const st=STEPS[nextI];if(st[0]==='learn'&&!locked)return`<button class="card nextc" id="nextgo"><span class="ni">⭐</span><span><small>Next: finish all your quests</small><b>${full} of ${qn} quests done</b></span><span>▼</span></button>`;
   if(st[0]==='learn'&&locked)return'';const wait=w&&w.s===st[0]&&!w.ans;
   return`<button class="card nextc" id="nextgo" data-i="${nextI}"><span class="ni">${wait?'⏳':st[2]}</span><span><small>${wait?'Waiting for a grown-up':'Next'}</small><b>${esc(st[1])}</b></span><span>${wait?'':'✓'}</span></button>`}
  return full>=qn?`<div class="card nextc done"><span class="ni">🎉</span><span><small>All done today</small><b>Amazing work!</b></span></div>`:''}
@@ -629,7 +629,7 @@ function grownUpMenu(k){const ov=overlay(`<h3>🔑 Grown-up</h3><p class="note">
   if(g==='chk')askPin('Grown-up: check chores',()=>choreModal(k,today()));if(g==='pen')askPin('Grown-up: give a penalty',()=>penaltyModal(k));
   if(g==='bed')askPin('Grown-up: start a bedtime story',()=>storyWizard(k,'bedtime'));if(g==='par'){home();setTimeout(()=>{const x=$('#par');if(x)x.click()},50)}})}
 function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.kids[k];document.documentElement.style.setProperty('--kid',K.color);
- const D=day(k);const nextI=STEPS.findIndex(s=>!D.done.includes(s[0]));const noSchool=!schoolDay();const locked=noSchool?false:!D.done.includes('hw');ensureQuestChore();autoQuestChore(k);checkBadges(k);const stk=streak(k),ms=missedList(k);
+ const D=day(k);if(D.done.includes('learn')&&!D.done.includes('play')&&!questsDone(k)){D.done=D.done.filter(x=>x!=='learn');save()}const nextI=STEPS.findIndex(s=>!D.done.includes(s[0]));const noSchool=!schoolDay();const locked=noSchool?false:!D.done.includes('hw');ensureQuestChore();autoQuestChore(k);checkBadges(k);const stk=streak(k),ms=missedList(k);
  const subs=SUBJ[k],qsubs=subs.filter(x=>x[0]!=='facts');const total=qsubs.reduce((t,[id])=>t+QN(id),0);const doneQ=qsubs.reduce((t,[id])=>t+Math.min(D.q[id]||0,QN(id)),0);const full=qsubs.filter(([id])=>(D.q[id]||0)>=QN(id)).length;
  const tab=KTAB[k]||'today';const zs=zoneState(k);const nChess=chessTurns(k),nChat=unreadFor(k);
  const books=Object.values(S.books||{}).filter(b=>b&&b.k===k).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,3);
@@ -709,7 +709,7 @@ function stepAsk(k,s,i){const st=STEPS[i],r=stepReqOf(k);const name=S.kids[k].na
 function shrinkImg(file,max,q){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q))};img.onerror=e=>{URL.revokeObjectURL(u);rej(e)};img.src=u})}
 function pushNotify(title,body,tag){try{if(window.QN&&window.QN.notify)window.QN.notify({title,body,tag})}catch(e){}}
 function tapStone(s,i){const D=day(kid),msg=$('#pmsg'),st=STEPS[i];
- if(s==='learn'){const t=D.done.includes('learn')?'Quest stone lit, great work!':D.done.includes('hw')?'Finish one whole quest below to light up this stone!':'Homework comes first!';msg.textContent=t;say(t);return}
+ if(s==='learn'){const t=D.done.includes('learn')?'Quest stone lit, great work!':D.done.includes('hw')?(()=>{const [a,b]=questProg(kid);return `Finish all your quests to light up this stone! You've done ${a} of ${b}.`})():'Homework comes first!';msg.textContent=t;say(t);return}
  if(D.done.includes(s)){askPin('Undo "'+st[1]+'"?',()=>{D.done=D.done.filter(x=>x!==s);if(s==='play')D.playStart=0;if(s==='hw')delete D.hw;save();kidScreen(kid)});return}
  const prev=STEPS[i-1];if(prev&&!D.done.includes(prev[0])){msg.textContent='First finish: '+prev[1]+'!';say('First finish '+prev[1]);return}
  stepAsk(kid,s,i);return;
@@ -765,7 +765,7 @@ function check(v,btn){const q=R.qs[R.i];if(R.locked)return;const ok=v.toLowerCas
 function finishQ(right){R.locked=true;{const D=day(kid);D.q[R.id]=(D.q[R.id]||0)+1}const st=S.stats[kid][R.id]=S.stats[kid][R.id]||{right:0,tried:0};st.tried++;if(right)st.right++;save();
  document.querySelectorAll('.opt,.lt').forEach(b=>b.disabled=true);
  $('#nx').innerHTML=`<button class="btn next" id="go">${R.i+1<R.qs.length?'Next →':'Finish ★'}</button>`;$('#go').onclick=()=>{stopAloud();R.i++;R.i<R.qs.length?showQ():endRound()};$('#go').focus()}
-function endRound(){const D=day(kid),n=R.qs.length;S.stars[kid]+=R.stars;D.stars=(D.stars||0)+R.stars;if(!D.done.includes('learn'))D.done.push('learn');
+function endRound(){const D=day(kid),n=R.qs.length;S.stars[kid]+=R.stars;D.stars=(D.stars||0)+R.stars;if(!D.done.includes('learn')&&questsDone(kid))D.done.push('learn');
  const stk=streak(kid);S.best[kid]=Math.max(S.best[kid]||0,stk);
  let lvMsg='';if(ADAPT.includes(R.id)){const L=lvl(kid,R.id),nm=(SUBJ[kid].find(x=>x[0]===R.id)||[,''])[1];S.lvl[kid]=S.lvl[kid]||{};
   if(R.stars>=Math.ceil(n*.9)&&L<3){S.lvl[kid][R.id]=L+1;lvMsg=`⬆️ Level up! ${nm} is now Level ${L+1}.`}else if(R.stars<=Math.floor(n/2)&&L>1){S.lvl[kid][R.id]=L-1;lvMsg=`${nm} goes to Level ${L-1} for a bit of extra practice.`}}
@@ -880,6 +880,7 @@ function gameRec(k){const D=day(k);D.game=D.game||{used:0,bought:0,cont:0,last:0
 const schoolDay=(ds=today())=>{const w=dsDate(ds).getDay();return w>=1&&w<=5&&!publicHoliday(ds)};
 function ensureQuestChore(){if(S.qdAdded)return;for(const k of ['g4','g1']){if(!S.chores[k].some(c=>c.id==='qd')){cfgHist(k);S.chores[k].push({id:'qd',name:'Finish my daily quests'});const H=S.cfgHist[k],last=H[H.length-1],e2={from:today(),n:S.chores[k].length,pct:last.pct,gold:last.gold};if(last.from===today())H[H.length-1]=e2;else H.push(e2);logChange(k,'Added auto chore: Finish my daily quests','App')}}S.qdAdded=true;save()}
 function autoQuestChore(k){if(!S.chores[k].some(c=>c.id==='qd')||!questsDone(k))return;const t=today(),L=((S.choreLog[t]=S.choreLog[t]||{})[k]=S.choreLog[t][k]||[]);if(!L.includes('qd')){L.push('qd');save()}}
+function questProg(k){const D=day(k),q=SUBJ[k].filter(x=>x[0]!=='facts');return[q.filter(([id])=>(D.q[id]||0)>=QN(id,k)).length,q.length]}
 function questsDone(k){const D=day(k);return SUBJ[k].filter(x=>x[0]!=='facts').every(([id])=>(D.q[id]||0)>=QN(id,k))}
 function zoneState(k){const c=gz(),G=gameRec(k),now=Date.now();
  if(!c.on)return{open:false,why:'Games are switched off by a grown-up.'};
@@ -1847,7 +1848,7 @@ function settingsTab(){ensureRoles();if(!isAdmin())return accountCard()+notifyCa
  ${S.parents.map((p,i)=>`<div class="rw"><input class="tin" id="pn_${i}" value="${esc(p.name)}" maxlength="16" style="flex:1;margin:0"><button class="btn ghost" data-pp="${i}">Change PIN</button><button class="btn ghost" data-role="${i}" title="Tap to change">${p.role==='admin'?'👑 Admin':'👤 Parent'}</button>${S.parents.length>1?`<button class="btn ghost" data-pr="${i}">Remove</button>`:''}</div>`).join('')}
  <div class="row" style="justify-content:flex-start"><button class="btn" id="pns">Save names</button>${S.parents.length<4?'<button class="btn ghost" id="padd">Add a grown-up</button>':''}</div><p class="note" id="pm"></p></div>
  <div class="card prog"><h3>Children's names</h3><form id="nf">${['g4','g1'].map(k=>`<label class="field"><span>Grade ${S.kids[k].grade} child</span><input id="n_${k}" value="${esc(S.kids[k].name)}" maxlength="16"></label>`).join('')}<button class="btn">Save names</button></form></div>
- <div class="card prog"><h3>House rules shown to the kids</h3><p class="note">After school: bath → fruit → homework (each confirmed with a grown-up's PIN) → one learning quest → one hour outside. No TV Monday–Friday; TV opens Friday 6 pm to Sunday 6 pm.</p>
+ <div class="card prog"><h3>House rules shown to the kids</h3><p class="note">After school: bath → fruit → homework (each confirmed with a grown-up's PIN) → all of today\'s learning quests → one hour outside. No TV Monday–Friday; TV opens Friday 6 pm to Sunday 6 pm.</p>
  <p class="note">${SY.db?'Changes sync to your other devices automatically.':'Right now everything is saved on this device only.'}</p><div class="row" style="justify-content:flex-start"><button class="btn ghost" id="rt">Reset today's path</button><button class="btn ghost" id="ra" style="color:var(--bad)">Reset all progress</button></div><p class="note" id="rm"></p></div>`}
 home();
 window.QNOpenRequests=()=>{if(document.querySelector('.ov'))return;askPin('Parent corner',()=>{PC.tab='requests';parent()})};
