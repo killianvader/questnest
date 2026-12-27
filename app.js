@@ -286,7 +286,10 @@ const SUBJ={
  g1:[['letters','ABC Letters','🔤','#ffd166'],['sounds','First Sounds','🐝','#a0e7a0'],['sight','Sight Words','👀','#9ad0ff'],['read','Read It','📖','#ffe08a'],['spell','Spell It','🧩','#ffb3c1'],['write','Write It','✏️','#c9b6ff'],['math','Math','➕','#ffc48a'],['science','Science','🌱','#8ee3cf'],['geo','Geography','🌍','#b8e6a0'],['facts','Fun Facts','💡','#ffd6ec']],
  g4:[['times','× ÷ Facts','✖️','#ffd166'],['math','Math Mix','🧮','#ffc48a'],['quant','Quant Aptitude','🧠','#ffe08a'],['verbal','Verbal Aptitude','🗝️','#d9c7ff'],['words','Word Power','📝','#9ad0ff'],['spelling','Spelling Bee','🐝','#ffb3c1'],['reading','Read & Think','📖','#c9b6ff'],['science','Science','🔬','#8ee3cf'],['geo','Geography','🌍','#b8e6a0'],['facts','Fun Facts','💡','#ffd6ec']]};
 const STEPS=[['bath','Bath time','🛁'],['fruit','Eat fruit','🍎'],['hw','Homework','📚'],['learn','Quest','⭐'],['play','Play outside','⚽']];
-const BED=[['shower','Night shower','🚿'],['teeth','Brush teeth','🪥']],ALLST=STEPS.concat(BED);
+const BED=[['shower','Night shower','🚿'],['teeth','Brush teeth','🪥']];
+const MORN=[['mbed','Make your bed','🛏️'],['mteeth','Brush teeth','🪥'],['mbag','Pack school bag','🎒']],ALLST=STEPS.concat(BED,MORN);
+const MCHORE={mbed:/make (your |my )?bed/i,mteeth:/brush teeth/i,mbag:/school bag/i};
+const mornSteps=k=>MORN.filter(m=>m[0]!=='mbag'||schoolDay());const MORNEND=12*60;const mornOpen=()=>nowMin()<MORNEND;
 const bedShower=k=>{const o=S.bedShower||{};return o[k]===undefined?k==='g4':!!o[k]};
 const bedSteps=k=>BED.filter(b=>b[0]!=='shower'||bedShower(k));
 const BEDAT=19*60;const bedOpen=(k,D)=>(D.done||[]).includes('play')||nowMin()>=BEDAT;
@@ -641,6 +644,7 @@ function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.ki
  let body='';
  if(tab==='today')body=`<h2>Hi ${esc(K.name)}! <span class="pill lv">${level(S.stars[k])}</span>${stk?` <span class="pill lv" title="Days in a row">🔥 ${stk}</span>`:''}</h2><p class="sub">${noSchool?'No school today! Just do your learning quest to open the Game Zone.':'Follow your path. Tap each stone when you finish, and a grown-up says yes.'}</p>
  ${calCard(k)}
+ ${mornOpen()?mornCard(k,D):''}
  <div class="path">${STEPS.map((s,i)=>{const w=stepReqOf(k);const wait=w&&w.s===s[0]&&!w.ans&&!D.done.includes(s[0]);return`<button class="stone ${D.done.includes(s[0])?'done':''} ${i===nextI?'next':''} ${wait?'wait':''}" data-s="${s[0]}" data-i="${i}"><span class="dot">${wait?'⏳':s[2]}</span><span class="lbl">${s[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div>
  ${(()=>{const w=stepReqOf(k);return w&&w.ans==='no'?`<p class="lockmsg" style="text-align:center">✋ ${esc(w.by||'A grown-up')} said <b>not yet</b> for ${esc((ALLST.find(x=>x[0]===w.s)||[,''])[1])}. Finish it, then ask again.</p>`:''})()}
  <p class="note" id="pmsg" style="text-align:center;min-height:22px"></p>
@@ -694,10 +698,11 @@ function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.ki
 function stepReqOf(k){const r=(S.stepReq||{})[k];return r&&r.date===today()?r:null}
 function confirmStep(k,s,h,who){const D=day(k),st=ALLST.find(x=>x[0]===s);if(!st||D.done.includes(s))return;
  if(s==='hw'){D.hw=h||{none:false,note:''};markDone(D,'hw');logChange(k,(D.hw.none?'Confirmed: no homework today':'Confirmed: homework done')+(who?' (from '+who+'’s phone)':''),who)}
- else{markDone(D,s);if(s==='play')D.playStart=Date.now();logChange(k,'Confirmed: '+st[1]+(who?' (from '+who+'’s phone)':''),who)}
+ else{markDone(D,s);if(MCHORE[s]){const c=(S.chores[k]||[]).find(c=>MCHORE[s].test(c.name)),t=today();if(c){const L=((S.choreLog[t]=S.choreLog[t]||{})[k]=S.choreLog[t][k]||[]);if(!L.includes(c.id))L.push(c.id)}}if(s==='play')D.playStart=Date.now();logChange(k,'Confirmed: '+st[1]+(who?' (from '+who+'’s phone)':''),who)}
  if(S.stepReq&&S.stepReq[k])delete S.stepReq[k]}
 function stepAsk(k,s,i){const st=ALLST.find(x=>x[0]===s),r=stepReqOf(k);const name=S.kids[k].name;
  const pinHere=()=>askPin('Grown-up: confirm "'+st[1]+'"',()=>{if(s==='hw'){hwModal(h=>{confirmStep(k,'hw',h);save();say(h.none?'No homework today. Your quests are open!':'Homework confirmed. Your quests are open!');kidScreen(k)});return}confirmStep(k,s);save();say(s==='play'?'Have fun outside! Your hour starts now.':'Great job!');kidScreen(k)});
+ if(r&&r.s!==s&&!r.ans&&!day(k).done.includes(r.s)){const o0=ALLST.find(x=>x[0]===r.s)||['',r.s];const ov=overlay(`<h3>⏳ One at a time</h3><p class="gr">A grown-up still has to check <b>${esc(o0[1])}</b>. When they say yes, ask for <b>${esc(st[1])}</b>.</p><div class="row"><button class="btn" id="oaok">OK</button><button class="btn ghost" id="oapin">🔑 Grown-up is here</button></div>`);ov.querySelector('#oaok').onclick=()=>ov.remove();ov.querySelector('#oapin').onclick=()=>{ov.remove();pinHere()};return}
  if(r&&r.s===s&&!r.ans){const ov=overlay(`<h3>⏳ Waiting for a grown-up</h3><p class="gr">You asked a grown-up to check <b>${esc(st[1])}</b>. They can say yes on their phone.</p><div class="row"><button class="btn ghost" id="sacx">Cancel my request</button><button class="btn" id="sapin">🔑 Grown-up is here</button></div><button class="linkb" id="sacl" style="margin-top:8px">Close</button>`);
   ov.querySelector('#sacl').onclick=()=>ov.remove();ov.querySelector('#sacx').onclick=()=>{delete S.stepReq[k];save();ov.remove();kidScreen(k)};ov.querySelector('#sapin').onclick=()=>{ov.remove();pinHere()};return}
  say(s==='hw'?'Is your homework done?':'Did you finish '+st[1]+'?');
@@ -716,11 +721,13 @@ function shrinkImg(file,max,q){return new Promise((res,rej)=>{const img=new Imag
 function pushNotify(title,body,tag,to){try{if(window.QN&&window.QN.notify)window.QN.notify({title,body,tag,to:to||'parents'})}catch(e){}}
 function bedCard(k,D){const L=bedSteps(k),open=bedOpen(k,D),w=stepReqOf(k),n=L.filter(b=>D.done.includes(b[0])).length;
  if(!open)return`<div class="card prog bedc"><h3>🌙 Before bed</h3><p class="note">Opens after Play outside, or at ${fmtMin(BEDAT)}.${L.map(b=>' '+b[2]).join('')}</p></div>`;
- return`<div class="card prog bedc"><h3>🌙 Before bed${n===L.length?' ✅':''}</h3><div class="path" style="grid-template-columns:repeat(${L.length},minmax(0,1fr));margin:8px 0 2px">${L.map(b=>{const wait=w&&w.s===b[0]&&!w.ans&&!D.done.includes(b[0]);return`<button class="stone ${D.done.includes(b[0])?'done':''} ${wait?'wait':''}" data-b="${b[0]}"><span class="dot">${wait?'⏳':b[2]}</span><span class="lbl">${b[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div><p class="note" style="text-align:center">${n===L.length?'All set for bed. Sleep well! 😴':'Tap each one when you finish, and a grown-up says yes.'}</p></div>`}
+ return`<div class="card prog bedc"><h3>🌙 Before bed${n===L.length?' ✅':''}</h3><div class="path" style="grid-template-columns:repeat(${L.length},minmax(0,1fr));margin:8px 0 2px">${L.map(b=>{const wait=w&&w.s===b[0]&&!w.ans&&!D.done.includes(b[0]);return`<button class="stone ${D.done.includes(b[0])?'done':''} ${wait?'wait':''}" data-b="${b[0]}"><span class="dot">${wait?'⏳':b[2]}</span><span class="lbl">${b[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div><p class="note" style="text-align:center">${n===L.length?(D.bonus?'🎉 You did everything today: +3 bonus stars! Sleep well! 😴':'All set for bed. Sleep well! 😴'):'Tap each one when you finish, and a grown-up says yes.'}</p></div>`}
+function mornCard(k,D){const L=mornSteps(k),w=stepReqOf(k),n=L.filter(b=>D.done.includes(b[0])).length;
+ return`<div class="card prog bedc"><h3>☀️ Good morning${n===L.length?' ✅':''}</h3><div class="path" style="grid-template-columns:repeat(${L.length},minmax(0,1fr));margin:8px 0 2px">${L.map(b=>{const wait=w&&w.s===b[0]&&!w.ans&&!D.done.includes(b[0]);return`<button class="stone ${D.done.includes(b[0])?'done':''} ${wait?'wait':''}" data-b="${b[0]}"><span class="dot">${wait?'⏳':b[2]}</span><span class="lbl">${b[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div><p class="note" style="text-align:center">${n===L.length?'Morning done. Have a great day! 🌞':'Tap each one when you finish, and a grown-up says yes.'}</p></div>`}
 function fmtMin(m){const h=Math.floor(m/60),mm=m%60;return(h%12||12)+(mm?':'+String(mm).padStart(2,'0'):'')+(h<12?' am':' pm')}
-function tapBed(s){const D=day(kid),msg=$('#pmsg'),st=BED.find(x=>x[0]===s);if(!st)return;
+function tapBed(s){const D=day(kid),msg=$('#pmsg'),st=BED.concat(MORN).find(x=>x[0]===s);if(!st)return;const morn=MORN.includes(st);
  if(D.done.includes(s)){askPin('Undo "'+st[1]+'"?',()=>{unmark(D,s);save();kidScreen(kid)});return}
- if(!bedOpen(kid,D)){const t='Before bed opens after Play outside, or at '+fmtMin(BEDAT)+'.';if(msg)msg.textContent=t;say(t);return}
+ if(!morn&&!bedOpen(kid,D)){const t='Before bed opens after Play outside, or at '+fmtMin(BEDAT)+'.';if(msg)msg.textContent=t;say(t);return}
  stepAsk(kid,s)}
 function tapStone(s,i){const D=day(kid),msg=$('#pmsg'),st=STEPS[i];
  if(s==='learn'){const t=D.done.includes('learn')?'Quest stone lit, great work!':D.done.includes('hw')?(()=>{const [a,b]=questProg(kid);return `Finish all your quests to light up this stone! You've done ${a} of ${b}.`})():'Homework comes first!';msg.textContent=t;say(t);return}
@@ -900,9 +907,11 @@ function todoFor(k){const t=today(),D=(S.days[t]||{})[k]||{done:[],q:{}},done=D.
  if(schoolDay())for(const [id,nm] of STEPS){if(id==='learn'||id==='play')break;if(!done.includes(id))items.push(nm)}
  const qs=SUBJ[k].filter(x=>x[0]!=='facts'),fq=qs.filter(([id])=>(q[id]||0)>=QN(id,k)).length;if(fq<qs.length)items.push(`Finish your quests (${fq} of ${qs.length} done)`);
  const cl=((S.choreLog[t]||{})[k])||[];for(const c of (S.chores[k]||[]))if(c.id!=='qd'&&!cl.includes(c.id))items.push(c.name);
- const bed=bedSteps(k).filter(b=>!done.includes(b[0])).map(b=>b[1]);return{date:t,items,bed}}
-function updateTodo(){if(!S.kids||!S.days)return;const o={};for(const k of ['g4','g1'])if(S.kids[k])o[k]=todoFor(k);if(JSON.stringify(o)!==JSON.stringify(S.todo||null))S.todo=o}
-const REM_DEF={on:true,kids:true,parents:true,teethFirst:true,times:['16:30','18:30','20:00']};
+ const bed=bedSteps(k).filter(b=>!done.includes(b[0])).map(b=>b[1]);const morn=mornSteps(k).filter(b=>!done.includes(b[0])).map(b=>b[1]);return{date:t,items,bed,morn}}
+function updateTodo(){if(!S.kids||!S.days)return;const o={};for(const k of ['g4','g1'])if(S.kids[k]){o[k]=todoFor(k);bonusCheck(k,o[k])}if(JSON.stringify(o)!==JSON.stringify(S.todo||null))S.todo=o}
+function bonusCheck(k,t){if(t.off||t.items.length||t.bed.length||!bedSteps(k).length)return;const D=(S.days[t.date]||{})[k];if(!D||D.bonus)return;
+ D.bonus=Date.now();S.stars[k]=(S.stars[k]||0)+3;D.stars=(D.stars||0)+3;logChange(k,'🎉 Bonus: everything done today (+3 stars)','App');if(kid===k&&!R)setTimeout(()=>{say('Wow! You did everything today. Three bonus stars!');try{kidScreen(k)}catch(e){}},300)}
+const REM_DEF={on:true,kids:true,parents:true,teethFirst:true,morn:'07:00',times:['16:30','18:30','20:00']};
 const remCfg=()=>Object.assign({},REM_DEF,S.remind||{});
 function questProg(k){const D=day(k),q=SUBJ[k].filter(x=>x[0]!=='facts');return[q.filter(([id])=>(D.q[id]||0)>=QN(id,k)).length,q.length]}
 function questsDone(k){const D=day(k);return SUBJ[k].filter(x=>x[0]!=='facts').every(([id])=>(D.q[id]||0)>=QN(id,k))}
@@ -1841,11 +1850,11 @@ function bindVoice(){if(!$('#vcard'))return;const sel=$('#vsel');if(sel)sel.onch
  $('#vtest').onclick=()=>{say('Hello! What is seven times eight? Take your time.');setTimeout(()=>{const had=!!$('#vsel');loadV();if(!had&&VLIST.length&&PC)parent()},1500)}}
 function remindCard(){const c=remCfg(),seg=(id,on)=>`<div class="seg sm"><button data-rm="${id}:1" class="${on?'on':''}">On</button><button data-rm="${id}:0" class="${on?'':'on'}">Off</button></div>`;
  return`<div class="card prog" id="rmcard"><h3>⏰ Reminders & Before bed</h3>
- <p class="note">At these times, each child's iPad gets a reminder of what they still haven't done today (after-school steps, quests, chores). The last one also lists Before bed. Nothing is sent once everything is done. Turn on 🔔 notifications on each child's iPad and choose whose iPad it is.</p>
+ <p class="note">In the morning, each child's iPad is reminded of the ☀️ Good morning list. Later, it lists what they still haven't done today (after-school steps, quests, chores), and the last one also lists Before bed. Doing everything in a day earns 🎉 +3 bonus stars. Nothing is sent once everything is done. Turn on 🔔 notifications on each child's iPad and choose whose iPad it is.</p>
  <div class="lvrow"><b>Remind the kids</b>${seg('kids',c.kids)}</div>
  <div class="lvrow"><b>Evening summary to grown-ups</b>${seg('parents',c.parents)}</div>
  <div class="lvrow"><b>Bedtime story only after 🪥 teeth</b>${seg('teethFirst',c.teethFirst)}</div>
- <div class="row" style="justify-content:flex-start;gap:6px;margin:6px 0">${c.times.map((t,i)=>`<label class="note">${i===c.times.length-1?'Last':'Time '+(i+1)}<br><input type="time" data-rt="${i}" value="${esc(t)}" style="font-size:16px"></label>`).join('')}</div>
+ <div class="row" style="justify-content:flex-start;gap:6px;margin:6px 0"><label class="note">☀️ Morning<br><input type="time" id="rmorn" value="${esc(c.morn)}" style="font-size:16px"></label>${c.times.map((t,i)=>`<label class="note">${i===c.times.length-1?'Last':'Time '+(i+1)}<br><input type="time" data-rt="${i}" value="${esc(t)}" style="font-size:16px"></label>`).join('')}</div>
  <h3 style="margin-top:12px">🌙 Before bed</h3><p class="note">Opens after Play outside, or at ${fmtMin(BEDAT)}. 🪥 Brush teeth for everyone. Night shower:</p>
  ${['g4','g1'].map(k=>`<div class="lvrow"><b>🚿 ${esc(S.kids[k].name)}</b>${seg('sh_'+k,bedShower(k))}</div>`).join('')}
  <p class="note" id="rmm"></p></div>`}
@@ -1853,6 +1862,7 @@ function bindRemind(){if(!$('#rmcard'))return;const m=$('#rmm');
  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const [id,v]=b.dataset.rm.split(':'),on=v==='1';
   if(id.startsWith('sh_')){S.bedShower=Object.assign({g4:bedShower('g4'),g1:bedShower('g1')},S.bedShower||{});S.bedShower[id.slice(3)]=on}else{S.remind=remCfg();S.remind[id]=on}
   logChange('all','Changed reminder settings',WHO);save();parent()});
+ const mo=$('#rmorn');if(mo)mo.onchange=()=>{if(!/^\d{2}:\d{2}$/.test(mo.value))return;S.remind=remCfg();S.remind.morn=mo.value;save();if(m)m.textContent='Saved.'};
  document.querySelectorAll('[data-rt]').forEach(x=>x.onchange=()=>{if(!/^\d{2}:\d{2}$/.test(x.value))return;S.remind=remCfg();const t=[...S.remind.times];t[+x.dataset.rt]=x.value;S.remind.times=t.sort();save();if(m)m.textContent='Saved.'})}
 const devKid=()=>{try{return localStorage.getItem('qnDevKid')||''}catch(e){return''}};
 function notifyCard(){const P=window.QN&&window.QN.push;if(!P)return'';

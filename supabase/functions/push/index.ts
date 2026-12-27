@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
 
 
 // ---------- reminders ----------
-const DEF = { on: true, kids: true, parents: true, times: ["16:30", "18:30", "20:00"] };
+const DEF = { on: true, kids: true, parents: true, morn: "07:00", times: ["16:30", "18:30", "20:00"] };
 const mins = (t: string) => { const m = /^(\d{2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : -1; };
 function localNow(tz: string) {
   let z = tz || "America/Chicago";
@@ -130,6 +130,17 @@ async function remind(secret: string) {
     if (!cfg.on) continue;
     const times = (Array.isArray(cfg.times) ? cfg.times : DEF.times).filter((t: string) => mins(t) >= 0).sort();
     const now = localNow(s.tz);
+    const mt = typeof cfg.morn === "string" && mins(cfg.morn) >= 0 ? cfg.morn : DEF.morn;
+    if (s.kid && cfg.kids && now.min >= mins(mt) && now.min < mins(mt) + 20) {
+      const t = (f["k~todo"] ?? {})[s.kid], kn = String((f["k~kids"] ?? {})?.[s.kid]?.name ?? "");
+      const items = t && t.date === now.date && !t.off ? (t.morn ?? []) : null;
+      if (items && !items.length) continue;
+      const { error } = await admin.from("remind_log").insert({ endpoint: s.endpoint, day: now.date, slot: "m" + mt });
+      if (error) continue;
+      const body = items ? items.join(", ") : "Open QuestNest for your morning list.";
+      try { await appServer.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }).pushTextMessage(JSON.stringify({ title: `☀️ Good morning${kn ? " " + kn : ""}!`, body: body.slice(0, 170), tag: "remind-m", url: "/" }), { ttl: 1800, urgency: "normal" }); sent++; } catch (e: any) { const st = e?.response?.status; if (st === 404 || st === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint); }
+      continue;
+    }
     const idx = times.findIndex((t: string) => now.min >= mins(t) && now.min < mins(t) + 20);
     if (idx < 0) continue;
     const last = idx === times.length - 1, todo = f["k~todo"] ?? {}, kids = f["k~kids"] ?? {};
