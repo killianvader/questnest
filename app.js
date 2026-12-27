@@ -36,6 +36,7 @@ if(!S.parents.length&&S.pin)S.parents=[{name:'Parent 1',pin:S.pin}];
 if(!S.v2){for(const x of['g4','g1']){const o=(S.rewards||{})[x];if(o)for(const t of['week','month'])if(o[t]&&!S.menus[x][t].includes(o[t]))S.menus[x][t].unshift(o[t])}S.v2=1}
 for(const key of['spent','best','extra'])for(const x of['g4','g1'])if(S[key][x]==null)S[key][x]=0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{schedulePush()}catch(e){}};
+const markDone=(D,s)=>{if(!D.done.includes(s))D.done.push(s);(D.dt=D.dt||{})[s]=Date.now()};const unmark=(D,s)=>{D.done=D.done.filter(x=>x!==s);(D.ud=D.ud||{})[s]=Date.now()};
 const day=k=>{const d=today();S.days[d]=S.days[d]||{};S.days[d][k]=S.days[d][k]||{done:[],playStart:0};S.days[d][k].q=S.days[d][k].q||{};return S.days[d][k]};
 const QN=(id,k)=>{k=k||kid;return id==='write'?5:id==='read'||id==='quant'||id==='verbal'?6:id==='facts'?(k&&S.kids[k]&&S.kids[k].grade<=1?4:5):id==='geo'&&k&&S.kids[k]&&S.kids[k].grade<=1?5:10};
 const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
@@ -435,10 +436,10 @@ function chatHtml(me,isParent){const c=canSee(me,CHAT.c)?CHAT.c:'fam',C=myConvs(
  <div class="chat" id="chatbox">${L.length?L.map(m=>`<div class="msg ${midOf(m)===me?'me':''}"><div class="mh"><b style="color:${col(m)}">${esc(m.from)}</b> <span class="note">${when(m.at)}</span></div><div class="mb">${esc(m.text)}</div>
   <div class="mr">${Object.entries(m.re||{}).filter(([,v])=>v&&v.length).map(([e,v])=>`<span class="rx" title="${esc(v.join(', '))}">${e} ${v.length}</span>`).join('')}${reader?'':`<button class="rxb" data-rx="${m.id}">＋😊</button>`}<button class="rxb" data-say="${m.id}">🔊</button>${isParent&&(c==='fam'||isAdmin()||midOf(m)===me)?`<button class="rxb" data-del="${m.id}">🗑️</button>`:''}</div></div>`).join(''):'<p class="note" style="text-align:center">No messages yet. Say hi! 👋</p>'}</div>
  ${reader?'':`<div class="qrow">${(isParent?QUICK_PAR:QUICK_KID).map(q=>`<button class="qr" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
- <form id="chatf" class="chatf"><input id="chatin" maxlength="240" placeholder="Message ${esc(convName(c,me).replace(/^\S+\s/,''))}…" autocomplete="off"><button class="btn">Send</button></form>`}`}
+ <form id="chatf" class="chatf"><input id="chatin" maxlength="240" value="${esc((CHAT.draft||{})[c]||'')}" placeholder="Message ${esc(convName(c,me).replace(/^\S+\s/,''))}…" autocomplete="off"><button class="btn">Send</button></form>`}`}
 function bindChat(me,from,isParent,redraw){const c=canSee(me,CHAT.c)?CHAT.c:'fam';CHAT.c=c;const box=$('#chatbox');if(box)box.scrollTop=box.scrollHeight;if(convMembers(c)===null||convMembers(c).includes(me))markRead(me,c);
  document.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>{CHAT.c=b.dataset.cv;redraw()});
- const send=t=>{postMsg(isParent?'p':me,from,t,c);redraw()};
+ const send=t=>{postMsg(isParent?'p':me,from,t,c);if(CHAT.draft)delete CHAT.draft[c];redraw()};const ci=$('#chatin');if(ci)ci.addEventListener('input',()=>{(CHAT.draft=CHAT.draft||{})[c]=ci.value});
  const f=$('#chatf');if(f)f.onsubmit=e=>{e.preventDefault();send($('#chatin').value)};
  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q));
  document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{const m=S.msgs[b.dataset.say];if(m)readAloud(m.from+' says: '+m.text)});
@@ -629,7 +630,7 @@ function grownUpMenu(k){const ov=overlay(`<h3>🔑 Grown-up</h3><p class="note">
   if(g==='chk')askPin('Grown-up: check chores',()=>choreModal(k,today()));if(g==='pen')askPin('Grown-up: give a penalty',()=>penaltyModal(k));
   if(g==='bed')askPin('Grown-up: start a bedtime story',()=>storyWizard(k,'bedtime'));if(g==='par'){home();setTimeout(()=>{const x=$('#par');if(x)x.click()},50)}})}
 function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.kids[k];document.documentElement.style.setProperty('--kid',K.color);
- const D=day(k);if(D.done.includes('learn')&&!D.done.includes('play')&&!questsDone(k)){D.done=D.done.filter(x=>x!=='learn');save()}const nextI=STEPS.findIndex(s=>!D.done.includes(s[0]));const noSchool=!schoolDay();const locked=noSchool?false:!D.done.includes('hw');ensureQuestChore();autoQuestChore(k);checkBadges(k);const stk=streak(k),ms=missedList(k);
+ const D=day(k);if(D.done.includes('learn')&&!D.done.includes('play')&&!questsDone(k)){unmark(D,'learn');save()}const nextI=STEPS.findIndex(s=>!D.done.includes(s[0]));const noSchool=!schoolDay();const locked=noSchool?false:!D.done.includes('hw');ensureQuestChore();autoQuestChore(k);checkBadges(k);const stk=streak(k),ms=missedList(k);
  const subs=SUBJ[k],qsubs=subs.filter(x=>x[0]!=='facts');const total=qsubs.reduce((t,[id])=>t+QN(id),0);const doneQ=qsubs.reduce((t,[id])=>t+Math.min(D.q[id]||0,QN(id)),0);const full=qsubs.filter(([id])=>(D.q[id]||0)>=QN(id)).length;
  const tab=KTAB[k]||'today';const zs=zoneState(k);const nChess=chessTurns(k),nChat=unreadFor(k);
  const books=Object.values(S.books||{}).filter(b=>b&&b.k===k).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,3);
@@ -687,8 +688,8 @@ function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.ki
 /* ---------- routine steps: ask a grown-up here (PIN) or on their own phone ---------- */
 function stepReqOf(k){const r=(S.stepReq||{})[k];return r&&r.date===today()?r:null}
 function confirmStep(k,s,h,who){const D=day(k),st=STEPS.find(x=>x[0]===s);if(!st||D.done.includes(s))return;
- if(s==='hw'){D.hw=h||{none:false,note:''};D.done.push('hw');logChange(k,(D.hw.none?'Confirmed: no homework today':'Confirmed: homework done')+(who?' (from '+who+'’s phone)':''),who)}
- else{D.done.push(s);if(s==='play')D.playStart=Date.now();logChange(k,'Confirmed: '+st[1]+(who?' (from '+who+'’s phone)':''),who)}
+ if(s==='hw'){D.hw=h||{none:false,note:''};markDone(D,'hw');logChange(k,(D.hw.none?'Confirmed: no homework today':'Confirmed: homework done')+(who?' (from '+who+'’s phone)':''),who)}
+ else{markDone(D,s);if(s==='play')D.playStart=Date.now();logChange(k,'Confirmed: '+st[1]+(who?' (from '+who+'’s phone)':''),who)}
  if(S.stepReq&&S.stepReq[k])delete S.stepReq[k]}
 function stepAsk(k,s,i){const st=STEPS[i],r=stepReqOf(k);const name=S.kids[k].name;
  const pinHere=()=>askPin('Grown-up: confirm "'+st[1]+'"',()=>{if(s==='hw'){hwModal(h=>{confirmStep(k,'hw',h);save();say(h.none?'No homework today. Your quests are open!':'Homework confirmed. Your quests are open!');kidScreen(k)});return}confirmStep(k,s);save();say(s==='play'?'Have fun outside! Your hour starts now.':'Great job!');kidScreen(k)});
@@ -710,10 +711,10 @@ function shrinkImg(file,max,q){return new Promise((res,rej)=>{const img=new Imag
 function pushNotify(title,body,tag){try{if(window.QN&&window.QN.notify)window.QN.notify({title,body,tag})}catch(e){}}
 function tapStone(s,i){const D=day(kid),msg=$('#pmsg'),st=STEPS[i];
  if(s==='learn'){const t=D.done.includes('learn')?'Quest stone lit, great work!':D.done.includes('hw')?(()=>{const [a,b]=questProg(kid);return `Finish all your quests to light up this stone! You've done ${a} of ${b}.`})():'Homework comes first!';msg.textContent=t;say(t);return}
- if(D.done.includes(s)){askPin('Undo "'+st[1]+'"?',()=>{D.done=D.done.filter(x=>x!==s);if(s==='play')D.playStart=0;if(s==='hw')delete D.hw;save();kidScreen(kid)});return}
+ if(D.done.includes(s)){askPin('Undo "'+st[1]+'"?',()=>{unmark(D,s);if(s==='play')D.playStart=0;if(s==='hw')delete D.hw;save();kidScreen(kid)});return}
  const prev=STEPS[i-1];if(prev&&!D.done.includes(prev[0])){msg.textContent='First finish: '+prev[1]+'!';say('First finish '+prev[1]);return}
  stepAsk(kid,s,i);return;
- askPin('Grown-up: confirm "'+st[1]+'"',()=>{if(s==='hw'){hwModal(h=>{D.hw=h;if(!D.done.includes('hw'))D.done.push('hw');logChange(kid,h.none?'Confirmed: no homework today':'Confirmed: homework done');save();say(h.none?'No homework today. Your quests are open!':'Homework confirmed. Your quests are open!');kidScreen(kid)});return}D.done.push(s);logChange(kid,'Confirmed: '+st[1]);if(s==='play')D.playStart=Date.now();save();say(s==='hw'?'Homework confirmed. Your quests are open!':s==='play'?'Have fun outside! Your hour starts now.':'Great job!');kidScreen(kid)})}
+ askPin('Grown-up: confirm "'+st[1]+'"',()=>{if(s==='hw'){hwModal(h=>{D.hw=h;markDone(D,'hw');logChange(kid,h.none?'Confirmed: no homework today':'Confirmed: homework done');save();say(h.none?'No homework today. Your quests are open!':'Homework confirmed. Your quests are open!');kidScreen(kid)});return}markDone(D,s);logChange(kid,'Confirmed: '+st[1]);if(s==='play')D.playStart=Date.now();save();say(s==='hw'?'Homework confirmed. Your quests are open!':s==='play'?'Have fun outside! Your hour starts now.':'Great job!');kidScreen(kid)})}
 let WHO='';
 function askPin(title,ok,opts){opts=opts||{};const P=S.parents;const creating=opts.create!=null||!P.length;let v='';const ov=document.createElement('div');ov.className='ov';
  const draw=msg=>{ov.innerHTML=`<div class="card" role="dialog" aria-label="Grown-up PIN"><h3>${esc(creating?(opts.title||'Create a 4-digit parent PIN'):title)}</h3><p class="sub">${esc(msg||(creating?'Grown-ups use their PIN to confirm steps, check chores and open the Parent corner. Keep it secret from the kids!':P.length>1?'Any grown-up can enter their own PIN.':'Enter the parent PIN.'))}</p><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<v.length?'f':''}"></i>`).join('')}</div><div class="keys">${[1,2,3,4,5,6,7,8,9,'Cancel',0,'⌫'].map(k=>`<button data-k="${k}" ${k==='Cancel'?'style="font-size:16px"':''}>${k}</button>`).join('')}</div></div>`;
@@ -765,7 +766,7 @@ function check(v,btn){const q=R.qs[R.i];if(R.locked)return;const ok=v.toLowerCas
 function finishQ(right){R.locked=true;{const D=day(kid);D.q[R.id]=(D.q[R.id]||0)+1}const st=S.stats[kid][R.id]=S.stats[kid][R.id]||{right:0,tried:0};st.tried++;if(right)st.right++;save();
  document.querySelectorAll('.opt,.lt').forEach(b=>b.disabled=true);
  $('#nx').innerHTML=`<button class="btn next" id="go">${R.i+1<R.qs.length?'Next →':'Finish ★'}</button>`;$('#go').onclick=()=>{stopAloud();R.i++;R.i<R.qs.length?showQ():endRound()};$('#go').focus()}
-function endRound(){const D=day(kid),n=R.qs.length;S.stars[kid]+=R.stars;D.stars=(D.stars||0)+R.stars;if(!D.done.includes('learn')&&questsDone(kid))D.done.push('learn');
+function endRound(){const D=day(kid),n=R.qs.length;S.stars[kid]+=R.stars;D.stars=(D.stars||0)+R.stars;if(!D.done.includes('learn')&&questsDone(kid))markDone(D,'learn');
  const stk=streak(kid);S.best[kid]=Math.max(S.best[kid]||0,stk);
  let lvMsg='';if(ADAPT.includes(R.id)){const L=lvl(kid,R.id),nm=(SUBJ[kid].find(x=>x[0]===R.id)||[,''])[1];S.lvl[kid]=S.lvl[kid]||{};
   if(R.stars>=Math.ceil(n*.9)&&L<3){S.lvl[kid][R.id]=L+1;lvMsg=`⬆️ Level up! ${nm} is now Level ${L+1}.`}else if(R.stars<=Math.floor(n/2)&&L>1){S.lvl[kid][R.id]=L-1;lvMsg=`${nm} goes to Level ${L-1} for a bit of extra practice.`}}
@@ -1061,9 +1062,9 @@ function stopAloud(){SAYN++;try{if(TTS)TTS.stop()}catch(e){}try{speechSynthesis.
  const SEL='#chatin,#wnew,#hname,#evt,#evn,#ctitle,.cm-in,#fbtitle,#cchat';let live=null;
  const add=inp=>{if(inp.dataset.micd)return;inp.dataset.micd=1;const b=document.createElement('button');b.type='button';b.className='micb';b.title='Talk to type';b.setAttribute('aria-label','Talk to type');b.textContent='🎙️';
   b.onclick=e=>{e.preventDefault();if(live){try{live.stop()}catch(x){}return}
-   const r=new SR();r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;const base=inp.value?inp.value.replace(/\s*$/,' '):'';live=r;b.classList.add('on');b.textContent='🔴';
-   r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;const max=+inp.getAttribute('maxlength')||500;inp.value=(base+t).slice(0,max);inp.dispatchEvent(new Event('input',{bubbles:true}))};
-   const end=()=>{live=null;b.classList.remove('on');b.textContent='🎙️';try{inp.focus()}catch(x){}};r.onend=end;r.onerror=ev=>{end();if(ev&&(ev.error==='not-allowed'||ev.error==='service-not-allowed'))say('Please let QuestNest use the microphone.')};
+   const r=new SR();r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;const base=inp.value?inp.value.replace(/\s*$/,' '):'';live=r;window.QN_MIC=true;b.classList.add('on');b.textContent='🔴';
+   r.onresult=ev=>{if(!inp.isConnected&&inp.id){const n=document.getElementById(inp.id);if(n)inp=n}let t='';for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;const max=+inp.getAttribute('maxlength')||500;inp.value=(base+t).slice(0,max);inp.dispatchEvent(new Event('input',{bubbles:true}))};
+   const end=()=>{live=null;window.QN_MIC=false;b.classList.remove('on');b.textContent='🎙️';try{if(!inp.isConnected&&inp.id){const n=document.getElementById(inp.id);if(n)inp=n}inp.focus()}catch(x){}};r.onend=end;r.onerror=ev=>{end();if(ev&&(ev.error==='not-allowed'||ev.error==='service-not-allowed'))say('Please let QuestNest use the microphone.')};
    try{stopAloud();r.start()}catch(x){end()}};
   const pd=inp.parentElement&&getComputedStyle(inp.parentElement).display;if(pd&&/flex/.test(pd))inp.insertAdjacentElement('afterend',b);else{const w=document.createElement('span');w.className='micw';inp.replaceWith(w);w.append(inp,b)}};
  const scan=()=>document.querySelectorAll(SEL).forEach(add);
@@ -1658,7 +1659,11 @@ function docsFromS(){const out={};for(const key of Object.keys(S)){const val=S[k
  else if(/^[A-Za-z0-9]+$/.test(key))out['k~'+key]=JSON.stringify(val===undefined?null:val)}return out}
 /* date maps: one doc per map per month, body {d:{date:{kid:json}}}, merged cell by cell */
 function monthCells(){const out={};for(const key of DATEMAPS){const val=S[key]||{};for(const [d,v] of Object.entries(val)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!v||typeof v!=='object')continue;const id='m~'+key+'~'+d.slice(0,7);const m=out[id]||(out[id]={});for(const [kk,x] of Object.entries(v))if(/^[A-Za-z0-9]+$/.test(kk))(m[d]=m[d]||{})[kk]=JSON.stringify(x)}}return out}
-function applyCell(key,d,kk,str){if(!S[key]||typeof S[key]!=='object')S[key]={};if(str==null){if(S[key][d]){delete S[key][d][kk];if(!Object.keys(S[key][d]).length)delete S[key][d]}return}let v;try{v=JSON.parse(str)}catch(e){return}(S[key][d]=S[key][d]||{})[kk]=v}
+function applyCell(key,d,kk,str){if(!S[key]||typeof S[key]!=='object')S[key]={};if(str==null){if(S[key][d]){delete S[key][d][kk];if(!Object.keys(S[key][d]).length)delete S[key][d]}return}let v;try{v=JSON.parse(str)}catch(e){return}const row=(S[key][d]=S[key][d]||{});if(key==='days'&&row[kk]&&typeof row[kk]==='object'&&v&&typeof v==='object'){const m=mergeDay(row[kk],v),o=row[kk];for(const x of Object.keys(o))delete o[x];Object.assign(o,m);return}row[kk]=v}
+function mergeDay(a,b){const o=Object.assign({},a,b),mx=(x,y)=>{const r=Object.assign({},x||{});for(const [k,v] of Object.entries(y||{}))r[k]=typeof v==='number'&&typeof r[k]==='number'?Math.max(r[k],v):(r[k]===undefined?v:r[k]);return r};
+ const dt=mx(a.dt,b.dt),ud=mx(a.ud,b.ud),had=[...(a.done||[]),...(b.done||[])];for(const s of had)if(!dt[s])dt[s]=1;
+ const order=[...STEPS.map(x=>x[0]),...had];o.done=[...new Set(order)].filter(s=>had.includes(s)&&(dt[s]||0)>(ud[s]||0));o.dt=dt;o.ud=ud;
+ o.q=mx(a.q,b.q);o.f=mx(a.f,b.f);o.game=mx(a.game,b.game);o.stars=Math.max(a.stars||0,b.stars||0);o.playStart=Math.max(a.playStart||0,b.playStart||0);if(!o.hw&&a.hw)o.hw=a.hw;return o}
 function applyDoc(id,str){const [t,key,sub]=id.split('~');if(!key||!/^[A-Za-z0-9]+$/.test(key))return;let val=null;if(str!=null){try{val=JSON.parse(str)}catch(e){return}}
  if(t==='k'){if(str!=null)S[key]=val}
  else if(t==='e'){if(!S[key]||typeof S[key]!=='object')S[key]={};if(val&&typeof val==='object')S[key][sub]=val;else delete S[key][sub]}}
@@ -1679,7 +1684,7 @@ async function pushNow(){if(!SY.db||!SY.ready||SY.state==='readonly')return;if(S
  finally{SY.busy=false;if(SY.dirty){SY.dirty=false;schedulePush()}}}
 function setSync(st){SY.state=st;const b=$('#syncb');if(b)b.textContent=syncLabel()}
 const syncLabel=()=>({local:'📱 This device only',connecting:'⏳ Connecting…',syncing:'⏳ Syncing…',synced:'☁️ Synced',offline:'⚠️ Offline, will sync later',readonly:'👀 View only',slow:'⏳ Still connecting…',full:'⚠️ Storage full'})[SY.state]||'';
-function rerender(){if(R||document.querySelector('.ov')){SY.pending=true;return}const a=document.activeElement;if(a&&a.id==='chatin'&&VIEW){const v=a.value;SY.pending=false;VIEW();const n=$('#chatin');if(n){n.value=v;n.focus()}return}if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){SY.pending=true;return}SY.pending=false;if(VIEW)VIEW()}
+function rerender(){if(R||window.QN_MIC||document.querySelector('.ov')){SY.pending=true;return}const a=document.activeElement;if(a&&a.id==='chatin'&&VIEW){const v=a.value;SY.pending=false;VIEW();const n=$('#chatin');if(n){n.value=v;n.focus()}return}if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){SY.pending=true;return}SY.pending=false;if(VIEW)VIEW()}
 function applyChanges(changes){let changed=false;
  for(const ch of changes){const id=ch.doc.id;if(!/^[kme]~/.test(id))continue;
   if(ch.type==='removed'){if(id.startsWith('e~')){applyDoc(id,null);delete SY.last[id];changed=true}continue}
