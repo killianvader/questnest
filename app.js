@@ -35,7 +35,7 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.kids)S=Object.assign(S
 if(!S.parents.length&&S.pin)S.parents=[{name:'Parent 1',pin:S.pin}];
 if(!S.v2){for(const x of['g4','g1']){const o=(S.rewards||{})[x];if(o)for(const t of['week','month'])if(o[t]&&!S.menus[x][t].includes(o[t]))S.menus[x][t].unshift(o[t])}S.v2=1}
 for(const key of['spent','best','extra'])for(const x of['g4','g1'])if(S[key][x]==null)S[key][x]=0;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{schedulePush()}catch(e){}};
+const save=()=>{try{updateTodo()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{schedulePush()}catch(e){}};
 const markDone=(D,s)=>{if(!D.done.includes(s))D.done.push(s);(D.dt=D.dt||{})[s]=Date.now()};const unmark=(D,s)=>{D.done=D.done.filter(x=>x!==s);(D.ud=D.ud||{})[s]=Date.now()};
 const day=k=>{const d=today();S.days[d]=S.days[d]||{};S.days[d][k]=S.days[d][k]||{done:[],playStart:0};S.days[d][k].q=S.days[d][k].q||{};return S.days[d][k]};
 const QN=(id,k)=>{k=k||kid;return id==='write'?5:id==='read'||id==='quant'||id==='verbal'?6:id==='facts'?(k&&S.kids[k]&&S.kids[k].grade<=1?4:5):id==='geo'&&k&&S.kids[k]&&S.kids[k].grade<=1?5:10};
@@ -286,6 +286,10 @@ const SUBJ={
  g1:[['letters','ABC Letters','🔤','#ffd166'],['sounds','First Sounds','🐝','#a0e7a0'],['sight','Sight Words','👀','#9ad0ff'],['read','Read It','📖','#ffe08a'],['spell','Spell It','🧩','#ffb3c1'],['write','Write It','✏️','#c9b6ff'],['math','Math','➕','#ffc48a'],['science','Science','🌱','#8ee3cf'],['geo','Geography','🌍','#b8e6a0'],['facts','Fun Facts','💡','#ffd6ec']],
  g4:[['times','× ÷ Facts','✖️','#ffd166'],['math','Math Mix','🧮','#ffc48a'],['quant','Quant Aptitude','🧠','#ffe08a'],['verbal','Verbal Aptitude','🗝️','#d9c7ff'],['words','Word Power','📝','#9ad0ff'],['spelling','Spelling Bee','🐝','#ffb3c1'],['reading','Read & Think','📖','#c9b6ff'],['science','Science','🔬','#8ee3cf'],['geo','Geography','🌍','#b8e6a0'],['facts','Fun Facts','💡','#ffd6ec']]};
 const STEPS=[['bath','Bath time','🛁'],['fruit','Eat fruit','🍎'],['hw','Homework','📚'],['learn','Quest','⭐'],['play','Play outside','⚽']];
+const BED=[['shower','Night shower','🚿'],['teeth','Brush teeth','🪥']],ALLST=STEPS.concat(BED);
+const bedShower=k=>{const o=S.bedShower||{};return o[k]===undefined?k==='g4':!!o[k]};
+const bedSteps=k=>BED.filter(b=>b[0]!=='shower'||bedShower(k));
+const BEDAT=19*60;const bedOpen=(k,D)=>(D.done||[]).includes('play')||nowMin()>=BEDAT;
 
 /* ---------- screens ---------- */
 let kid=null,R=null,timerI=null;
@@ -377,14 +381,14 @@ function pendingRequests(){const t=today(),out=[];
  for(const k of ['g4','g1']){const n=S.kids[k].name;
   if(S.sickReq[k]&&S.sickReq[k].date===t&&!excusedOn(k,t))out.push({type:'sick',id:'sick'+k,k,icon:'🤒',title:`${n} says they're not feeling well`,sub:'Yes marks today as a sick day, so chores and targets don\'t count against them.'});
   const tr=(S.timeReq||{})[k];if(tr&&tr.date===t&&!tr.ans)out.push({type:'time',id:'time'+k,k,icon:'⏱️',title:`${n} asked for ${gz().extra} more minutes of game time`,sub:'Their game time for today is used up. Yes adds the minutes for free (no stars).'})
-  ;{const w=stepReqOf(k);if(w&&!w.ans&&!day(k).done.includes(w.s)){const st=STEPS.find(x=>x[0]===w.s)||['', w.s,'✅'];out.push({type:'step',id:'step'+k,k,icon:st[2],photo:w.photo||null,title:w.s==='hw'?(w.none?`${n} says there's no homework today`:`${n} finished their homework`):`${n} finished: ${st[1]}`,sub:w.s==='hw'&&!w.none?(w.photo?'Check the photo, then say yes to open their quests.':'No photo was sent. Say yes to open their quests.'):'Yes lights up this step on their path.'})}}
+  ;{const w=stepReqOf(k);if(w&&!w.ans&&!day(k).done.includes(w.s)){const st=ALLST.find(x=>x[0]===w.s)||['', w.s,'✅'];out.push({type:'step',id:'step'+k,k,icon:st[2],photo:w.photo||null,title:w.s==='hw'?(w.none?`${n} says there's no homework today`:`${n} finished their homework`):`${n} finished: ${st[1]}`,sub:w.s==='hw'&&!w.none?(w.photo?'Check the photo, then say yes to open their quests.':'No photo was sent. Say yes to open their quests.'):'Yes lights up this step on their path.'})}}
   ;(S.wish[k]||[]).forEach(w=>{if(w&&w.st==='wait')out.push({type:'wish',id:'wish'+k+w.id,k,wid:w.id,icon:'🎄',title:`${n} wants to add “${w.name}” to their Christmas list`,sub:'Yes keeps it on the list. No takes it off.'})})}
  return out}
 function answerReq(r,yes,who){const t=today();who=who||WHO||'A grown-up';
  if(r.type==='hol'){logChange('all',`${yes?'Said yes':'Said no'} to holiday screen time (asked by ${S.holReq[t]})`);if(yes){S.holOk=S.holOk||{};S.holOk[t]={by:who,at:Date.now()}}else{S.holNo=S.holNo||{};S.holNo[t]=who}if(S.holReq)delete S.holReq[t]}
  if(r.type==='sick'){if(yes)markExcused(r.k,t,'sick','Said they felt unwell','child');else logChange(r.k,'Said no to a sick-day request');delete S.sickReq[r.k]}
  if(r.type==='time'){S.timeReq[r.k].ans=yes?'yes':'no';S.timeReq[r.k].by=who;if(!yes)logChange(r.k,'Said no to extra game time');if(yes){const D=(S.days[t]=S.days[t]||{});const G=gameRec(r.k);G.gift=(G.gift||0)+gz().extra;logChange(r.k,`Said yes: gave ${gz().extra} extra minutes of game time`)}}
- if(r.type==='step'){const w=stepReqOf(r.k);if(w){if(yes){confirmStep(r.k,w.s,w.s==='hw'?{none:!!w.none,note:w.none?'':'Checked on '+who+'’s phone'}:null,who)}else{w.ans='no';w.by=who;w.photo=null;logChange(r.k,`Said not yet to: ${(STEPS.find(x=>x[0]===w.s)||[,''])[1]}`,who)}}}
+ if(r.type==='step'){const w=stepReqOf(r.k);if(w){if(yes){confirmStep(r.k,w.s,w.s==='hw'?{none:!!w.none,note:w.none?'':'Checked on '+who+'’s phone'}:null,who)}else{w.ans='no';w.by=who;w.photo=null;logChange(r.k,`Said not yet to: ${(ALLST.find(x=>x[0]===w.s)||[,''])[1]}`,who)}}}
  if(r.type==='wish'){const L=S.wish[r.k]||[],i=L.findIndex(w=>w.id===r.wid);if(i>=0){const nm=L[i].name;if(yes){delete L[i].st;L[i].ok=who;logChange(r.k,`Approved Christmas list item: ${nm}`)}else{L.splice(i,1);logChange(r.k,`Said no to Christmas list item: ${nm}`)}}}
  save()}
 /* heads-up: quests a child is skipping or finding hard (last 14 days) */
@@ -423,7 +427,7 @@ function unreadFor(who){if(who==='p'){if(WHO)return myConvs('p:'+WHO).filter(c=>
  return myConvs(who).filter(c=>c==='fam'||convMembers(c).includes(who)).reduce((t,c)=>t+unreadIn(who,c),0)}
 function markRead(me,c){S.msgRead=S.msgRead||{};const l=msgList().filter(m=>convOf(m)===c);const v=l.length?l[l.length-1].at:Date.now();if(S.msgRead[me+'|'+c]!==v){S.msgRead[me+'|'+c]=v;save()}}
 function postMsg(fk,from,text,to){text=String(text||'').trim().slice(0,240);if(!text)return;S.msgs=S.msgs||{};const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.msgs[id]={id,fk,from,text,to:to||'fam',at:Date.now(),re:{}};
- if((to||'fam')==='fam'||/p:/.test(to||''))pushNotify(`💬 ${from}`,text.slice(0,120),'chat');
+ if((to||'fam')==='fam'||/p:/.test(to||''))pushNotify(`💬 ${from}`,text.slice(0,120),'chat',(to||'fam')==='fam'?'all':'parents');
  const L=msgList();if(L.length>300)L.slice(0,L.length-300).forEach(m=>delete S.msgs[m.id]);const cut=Date.now()-60*864e5;L.forEach(m=>{if(m.at<cut)delete S.msgs[m.id]});markRead(fk==='p'?'p:'+from:fk,to||'fam')}
 const CHAT={c:'fam'};
 function chatHtml(me,isParent){const c=canSee(me,CHAT.c)?CHAT.c:'fam',C=myConvs(me),mem=convMembers(c),reader=mem&&!mem.includes(me);
@@ -638,11 +642,12 @@ function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.ki
  if(tab==='today')body=`<h2>Hi ${esc(K.name)}! <span class="pill lv">${level(S.stars[k])}</span>${stk?` <span class="pill lv" title="Days in a row">🔥 ${stk}</span>`:''}</h2><p class="sub">${noSchool?'No school today! Just do your learning quest to open the Game Zone.':'Follow your path. Tap each stone when you finish, and a grown-up says yes.'}</p>
  ${calCard(k)}
  <div class="path">${STEPS.map((s,i)=>{const w=stepReqOf(k);const wait=w&&w.s===s[0]&&!w.ans&&!D.done.includes(s[0]);return`<button class="stone ${D.done.includes(s[0])?'done':''} ${i===nextI?'next':''} ${wait?'wait':''}" data-s="${s[0]}" data-i="${i}"><span class="dot">${wait?'⏳':s[2]}</span><span class="lbl">${s[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div>
- ${(()=>{const w=stepReqOf(k);return w&&w.ans==='no'?`<p class="lockmsg" style="text-align:center">✋ ${esc(w.by||'A grown-up')} said <b>not yet</b> for ${esc((STEPS.find(x=>x[0]===w.s)||[,''])[1])}. Finish it, then ask again.</p>`:''})()}
+ ${(()=>{const w=stepReqOf(k);return w&&w.ans==='no'?`<p class="lockmsg" style="text-align:center">✋ ${esc(w.by||'A grown-up')} said <b>not yet</b> for ${esc((ALLST.find(x=>x[0]===w.s)||[,''])[1])}. Finish it, then ask again.</p>`:''})()}
  <p class="note" id="pmsg" style="text-align:center;min-height:22px"></p>
  ${nextStepHtml(k,D,nextI,locked,full,qsubs.length)}
  ${D.hw?`<p class="hwline">📚 ${D.hw.none?(schoolPool(k).length?'No homework today, try 🏫 School Practice!':'No homework today, a great day for an extra quest!'):'Homework today: '+esc(D.hw.note||'done ✓')}</p>`:''}
  <div id="play"></div>
+ ${bedCard(k,D)}
  <div class="card prog" id="qtop"><h3>Today's quest progress</h3>
   <div class="big" role="progressbar" aria-valuenow="${doneQ}" aria-valuemax="${total}"><i style="width:${doneQ/total*100}%"></i></div>
   <div class="nums"><span><b>${doneQ}</b> of ${total} questions</span><span><b>${full}</b> of ${qsubs.length} quests finished</span></div></div>
@@ -682,16 +687,16 @@ function kidScreen(k){stopPlay();VIEW=()=>kidScreen(k);kid=k;R=null;const K=S.ki
  const ng=$('#nextgo');if(ng)ng.onclick=()=>{if(ng.dataset.i!=null)tapStone(STEPS[+ng.dataset.i][0],+ng.dataset.i);else{const g=$('.grid');if(g)g.scrollIntoView({behavior:'smooth',block:'start'})}};
  if(tab==='today'){bindCal(k);
   document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(locked&&b.dataset.id!=='school'){say('Quests open after a grown-up confirms bath, fruit and homework.');const lm=$('.lockmsg');if(lm)lm.scrollIntoView({behavior:'smooth',block:'center'});return}const id=b.dataset.id;if(id==='geo'){learnCards(k,'geo',0);return}if(id==='facts'){learnCards(k,'facts',0);return}startRound(id)});
-  document.querySelectorAll('.stone').forEach(b=>b.onclick=()=>tapStone(b.dataset.s,+b.dataset.i));renderPlay()}
+  document.querySelectorAll('.stone:not([data-b])').forEach(b=>b.onclick=()=>tapStone(b.dataset.s,+b.dataset.i));document.querySelectorAll('.stone[data-b]').forEach(b=>b.onclick=()=>tapBed(b.dataset.b));renderPlay()}
  if(tab==='me')bindChoreCard(k)}
 
 /* ---------- routine steps: ask a grown-up here (PIN) or on their own phone ---------- */
 function stepReqOf(k){const r=(S.stepReq||{})[k];return r&&r.date===today()?r:null}
-function confirmStep(k,s,h,who){const D=day(k),st=STEPS.find(x=>x[0]===s);if(!st||D.done.includes(s))return;
+function confirmStep(k,s,h,who){const D=day(k),st=ALLST.find(x=>x[0]===s);if(!st||D.done.includes(s))return;
  if(s==='hw'){D.hw=h||{none:false,note:''};markDone(D,'hw');logChange(k,(D.hw.none?'Confirmed: no homework today':'Confirmed: homework done')+(who?' (from '+who+'’s phone)':''),who)}
  else{markDone(D,s);if(s==='play')D.playStart=Date.now();logChange(k,'Confirmed: '+st[1]+(who?' (from '+who+'’s phone)':''),who)}
  if(S.stepReq&&S.stepReq[k])delete S.stepReq[k]}
-function stepAsk(k,s,i){const st=STEPS[i],r=stepReqOf(k);const name=S.kids[k].name;
+function stepAsk(k,s,i){const st=ALLST.find(x=>x[0]===s),r=stepReqOf(k);const name=S.kids[k].name;
  const pinHere=()=>askPin('Grown-up: confirm "'+st[1]+'"',()=>{if(s==='hw'){hwModal(h=>{confirmStep(k,'hw',h);save();say(h.none?'No homework today. Your quests are open!':'Homework confirmed. Your quests are open!');kidScreen(k)});return}confirmStep(k,s);save();say(s==='play'?'Have fun outside! Your hour starts now.':'Great job!');kidScreen(k)});
  if(r&&r.s===s&&!r.ans){const ov=overlay(`<h3>⏳ Waiting for a grown-up</h3><p class="gr">You asked a grown-up to check <b>${esc(st[1])}</b>. They can say yes on their phone.</p><div class="row"><button class="btn ghost" id="sacx">Cancel my request</button><button class="btn" id="sapin">🔑 Grown-up is here</button></div><button class="linkb" id="sacl" style="margin-top:8px">Close</button>`);
   ov.querySelector('#sacl').onclick=()=>ov.remove();ov.querySelector('#sacx').onclick=()=>{delete S.stepReq[k];save();ov.remove();kidScreen(k)};ov.querySelector('#sapin').onclick=()=>{ov.remove();pinHere()};return}
@@ -708,7 +713,15 @@ function stepAsk(k,s,i){const st=STEPS[i],r=stepReqOf(k);const name=S.kids[k].na
   logChange(k,`Asked a grown-up to confirm: ${st[1]}`,'App');save();ov.remove();say('I sent it to a grown-up. They will check soon.');
   pushNotify(`${name}: ${s==='hw'?(none?'no homework today':'homework done'):st[1].toLowerCase()+' done'} ${st[2]}`,'Tap to check and approve.','step-'+k);kidScreen(k)}}
 function shrinkImg(file,max,q){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q))};img.onerror=e=>{URL.revokeObjectURL(u);rej(e)};img.src=u})}
-function pushNotify(title,body,tag){try{if(window.QN&&window.QN.notify)window.QN.notify({title,body,tag})}catch(e){}}
+function pushNotify(title,body,tag,to){try{if(window.QN&&window.QN.notify)window.QN.notify({title,body,tag,to:to||'parents'})}catch(e){}}
+function bedCard(k,D){const L=bedSteps(k),open=bedOpen(k,D),w=stepReqOf(k),n=L.filter(b=>D.done.includes(b[0])).length;
+ if(!open)return`<div class="card prog bedc"><h3>🌙 Before bed</h3><p class="note">Opens after Play outside, or at ${fmtMin(BEDAT)}.${L.map(b=>' '+b[2]).join('')}</p></div>`;
+ return`<div class="card prog bedc"><h3>🌙 Before bed${n===L.length?' ✅':''}</h3><div class="path" style="grid-template-columns:repeat(${L.length},minmax(0,1fr));margin:8px 0 2px">${L.map(b=>{const wait=w&&w.s===b[0]&&!w.ans&&!D.done.includes(b[0]);return`<button class="stone ${D.done.includes(b[0])?'done':''} ${wait?'wait':''}" data-b="${b[0]}"><span class="dot">${wait?'⏳':b[2]}</span><span class="lbl">${b[1]}${wait?'<br><small>waiting…</small>':''}</span></button>`}).join('')}</div><p class="note" style="text-align:center">${n===L.length?'All set for bed. Sleep well! 😴':'Tap each one when you finish, and a grown-up says yes.'}</p></div>`}
+function fmtMin(m){const h=Math.floor(m/60),mm=m%60;return(h%12||12)+(mm?':'+String(mm).padStart(2,'0'):'')+(h<12?' am':' pm')}
+function tapBed(s){const D=day(kid),msg=$('#pmsg'),st=BED.find(x=>x[0]===s);if(!st)return;
+ if(D.done.includes(s)){askPin('Undo "'+st[1]+'"?',()=>{unmark(D,s);save();kidScreen(kid)});return}
+ if(!bedOpen(kid,D)){const t='Before bed opens after Play outside, or at '+fmtMin(BEDAT)+'.';if(msg)msg.textContent=t;say(t);return}
+ stepAsk(kid,s)}
 function tapStone(s,i){const D=day(kid),msg=$('#pmsg'),st=STEPS[i];
  if(s==='learn'){const t=D.done.includes('learn')?'Quest stone lit, great work!':D.done.includes('hw')?(()=>{const [a,b]=questProg(kid);return `Finish all your quests to light up this stone! You've done ${a} of ${b}.`})():'Homework comes first!';msg.textContent=t;say(t);return}
  if(D.done.includes(s)){askPin('Undo "'+st[1]+'"?',()=>{unmark(D,s);if(s==='play')D.playStart=0;if(s==='hw')delete D.hw;save();kidScreen(kid)});return}
@@ -881,6 +894,15 @@ function gameRec(k){const D=day(k);D.game=D.game||{used:0,bought:0,cont:0,last:0
 const schoolDay=(ds=today())=>{const w=dsDate(ds).getDay();return w>=1&&w<=5&&!publicHoliday(ds)};
 function ensureQuestChore(){if(S.qdAdded)return;for(const k of ['g4','g1']){if(!S.chores[k].some(c=>c.id==='qd')){cfgHist(k);S.chores[k].push({id:'qd',name:'Finish my daily quests'});const H=S.cfgHist[k],last=H[H.length-1],e2={from:today(),n:S.chores[k].length,pct:last.pct,gold:last.gold};if(last.from===today())H[H.length-1]=e2;else H.push(e2);logChange(k,'Added auto chore: Finish my daily quests','App')}}S.qdAdded=true;save()}
 function autoQuestChore(k){if(!S.chores[k].some(c=>c.id==='qd')||!questsDone(k))return;const t=today(),L=((S.choreLog[t]=S.choreLog[t]||{})[k]=S.choreLog[t][k]||[]);if(!L.includes('qd')){L.push('qd');save()}}
+function todoFor(k){const t=today(),D=(S.days[t]||{})[k]||{done:[],q:{}},done=D.done||[],q=D.q||{};
+ if(excusedOn(k,t))return{date:t,off:true,items:[],bed:[]};const items=[];
+ if(schoolDay())for(const [id,nm] of STEPS){if(id==='learn'||id==='play')break;if(!done.includes(id))items.push(nm)}
+ const qs=SUBJ[k].filter(x=>x[0]!=='facts'),fq=qs.filter(([id])=>(q[id]||0)>=QN(id,k)).length;if(fq<qs.length)items.push(`Finish your quests (${fq} of ${qs.length} done)`);
+ const cl=((S.choreLog[t]||{})[k])||[];for(const c of (S.chores[k]||[]))if(c.id!=='qd'&&!cl.includes(c.id))items.push(c.name);
+ const bed=bedSteps(k).filter(b=>!done.includes(b[0])).map(b=>b[1]);return{date:t,items,bed}}
+function updateTodo(){if(!S.kids||!S.days)return;const o={};for(const k of ['g4','g1'])if(S.kids[k])o[k]=todoFor(k);if(JSON.stringify(o)!==JSON.stringify(S.todo||null))S.todo=o}
+const REM_DEF={on:true,kids:true,parents:true,times:['16:30','18:30','20:00']};
+const remCfg=()=>Object.assign({},REM_DEF,S.remind||{});
 function questProg(k){const D=day(k),q=SUBJ[k].filter(x=>x[0]!=='facts');return[q.filter(([id])=>(D.q[id]||0)>=QN(id,k)).length,q.length]}
 function questsDone(k){const D=day(k);return SUBJ[k].filter(x=>x[0]!=='facts').every(([id])=>(D.q[id]||0)>=QN(id,k))}
 function zoneState(k){const c=gz(),G=gameRec(k),now=Date.now();
@@ -1637,7 +1659,7 @@ function parent(){stopPlay();VIEW=parent;const k=PC.k;const nR=pendingRequests()
  if(PC.tab==='chores')bindChoreEditor(k);
  if(PC.tab==='school')bindSchool(k);
  if($('#nf'))$('#nf').onsubmit=e=>{e.preventDefault();for(const x of['g4','g1']){const v=$('#n_'+x).value.trim();if(v)S.kids[x].name=v}save();$('#rm').textContent='Names saved.'};
- if(isAdmin()&&$('#gzm')){bindGameSettings();bindHolidaySettings()}bindBackup();bindAccount();bindVoice();bindNotify();bindKidPin();
+ if(isAdmin()&&$('#gzm')){bindGameSettings();bindHolidaySettings()}bindBackup();bindAccount();bindVoice();bindNotify();bindKidPin();bindRemind();
  if($('#pns'))$('#pns').onclick=()=>{const names=S.parents.map((p,i)=>($('#pn_'+i).value.trim()||p.name).slice(0,16));if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){$('#pm').textContent='Each grown-up needs a different name.';return}S.parents.forEach((p,i)=>{const v=names[i];if(v!==p.name){logChange('all',`Renamed grown-up ${p.name} → ${v}`);if(S.seenLog&&S.seenLog[p.name]){S.seenLog[v]=S.seenLog[p.name]}if(WHO===p.name)WHO=v;p.name=v}});save();parent();$('#pm').textContent='Names saved ✓'};
  P('[data-role]').forEach(b=>b.onclick=()=>{const i=+b.dataset.role,p=S.parents[i];if(p.role==='admin'&&adminCount()<=1){$('#pm').textContent='There must always be at least one admin.';return}p.role=p.role==='admin'?'parent':'admin';logChange('all',`${p.name} is now ${p.role==='admin'?'an admin':'a parent (not admin)'}`);save();parent()});
  P('[data-pp]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pp;askPin('',()=>{logChange('all',`Changed PIN for ${S.parents[i].name}`);save();parent();$('#pm').textContent=`New PIN saved for ${S.parents[i].name}.`},{create:i,title:`New PIN for ${S.parents[i].name}`})});
@@ -1813,17 +1835,33 @@ function bindVoice(){if(!$('#vcard'))return;const sel=$('#vsel');if(sel)sel.onch
  document.querySelectorAll('[data-vr]').forEach(b=>b.onclick=()=>{VP.rate=+b.dataset.vr;saveVP();document.querySelectorAll('[data-vr]').forEach(x=>x.classList.toggle('on',x===b));say('This is how fast I will talk.')});
  document.querySelectorAll('[data-vq]').forEach(b=>b.onclick=()=>{VP.readQ=b.dataset.vq==='1';saveVP();document.querySelectorAll('[data-vq]').forEach(x=>x.classList.toggle('on',x===b))});
  $('#vtest').onclick=()=>{say('Hello! What is seven times eight? Take your time.');setTimeout(()=>{const had=!!$('#vsel');loadV();if(!had&&VLIST.length&&PC)parent()},1500)}}
+function remindCard(){const c=remCfg(),seg=(id,on)=>`<div class="seg sm"><button data-rm="${id}:1" class="${on?'on':''}">On</button><button data-rm="${id}:0" class="${on?'':'on'}">Off</button></div>`;
+ return`<div class="card prog" id="rmcard"><h3>⏰ Reminders & Before bed</h3>
+ <p class="note">At these times, each child's iPad gets a reminder of what they still haven't done today (after-school steps, quests, chores). The last one also lists Before bed. Nothing is sent once everything is done. Turn on 🔔 notifications on each child's iPad and choose whose iPad it is.</p>
+ <div class="lvrow"><b>Remind the kids</b>${seg('kids',c.kids)}</div>
+ <div class="lvrow"><b>Evening summary to grown-ups</b>${seg('parents',c.parents)}</div>
+ <div class="row" style="justify-content:flex-start;gap:6px;margin:6px 0">${c.times.map((t,i)=>`<label class="note">${i===c.times.length-1?'Last':'Time '+(i+1)}<br><input type="time" data-rt="${i}" value="${esc(t)}" style="font-size:16px"></label>`).join('')}</div>
+ <h3 style="margin-top:12px">🌙 Before bed</h3><p class="note">Opens after Play outside, or at ${fmtMin(BEDAT)}. 🪥 Brush teeth for everyone. Night shower:</p>
+ ${['g4','g1'].map(k=>`<div class="lvrow"><b>🚿 ${esc(S.kids[k].name)}</b>${seg('sh_'+k,bedShower(k))}</div>`).join('')}
+ <p class="note" id="rmm"></p></div>`}
+function bindRemind(){if(!$('#rmcard'))return;const m=$('#rmm');
+ document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const [id,v]=b.dataset.rm.split(':'),on=v==='1';
+  if(id.startsWith('sh_')){S.bedShower=Object.assign({g4:bedShower('g4'),g1:bedShower('g1')},S.bedShower||{});S.bedShower[id.slice(3)]=on}else{S.remind=remCfg();S.remind[id]=on}
+  logChange('all','Changed reminder settings',WHO);save();parent()});
+ document.querySelectorAll('[data-rt]').forEach(x=>x.onchange=()=>{if(!/^\d{2}:\d{2}$/.test(x.value))return;S.remind=remCfg();const t=[...S.remind.times];t[+x.dataset.rt]=x.value;S.remind.times=t.sort();save();if(m)m.textContent='Saved.'})}
+const devKid=()=>{try{return localStorage.getItem('qnDevKid')||''}catch(e){return''}};
 function notifyCard(){const P=window.QN&&window.QN.push;if(!P)return'';
  let body;
  if(P.needsHomeScreen()&&!P.supported())body=`<p class="gr">On iPhone and iPad, notifications only work from the Home Screen app:</p><ol class="note" style="margin:4px 0 0 18px"><li>Open QuestNest in <b>Safari</b>.</li><li>Tap <b>Share</b> (the square with the arrow) → <b>Add to Home Screen</b>.</li><li>Open QuestNest from the new icon, sign in, and come back here.</li></ol>`;
  else if(!P.supported())body=`<p class="gr">This browser can't show notifications. Try Chrome on Android, or the Home Screen app on iPhone.</p>`;
  else if(P.permission()==='denied')body=`<p class="gr">Notifications are blocked for QuestNest on this device. Turn them on in the browser's site settings, then come back.</p>`;
  else body=`<p class="gr" id="ntst">Checking…</p><div class="row" style="justify-content:flex-start"><button class="btn" id="nton" style="display:none">🔔 Turn on for this device</button><button class="btn ghost" id="ntoff" style="display:none">Turn off</button><button class="btn ghost" id="nttest" style="display:none">Send a test</button></div><p class="note" id="ntm"></p>`;
- return`<div class="card prog" id="ntcard"><h3>🔔 Phone notifications</h3><p class="note">Turn this on for <b>grown-ups' phones only</b>, not the kids' devices. You'll get a pop-up when a child finishes a step, asks for something, or sends a message.</p>${body}</div>`}
-async function bindNotify(){const P=window.QN&&window.QN.push;if(!P||!$('#ntst'))return;const st=$('#ntst'),m=$('#ntm');
+ return`<div class="card prog" id="ntcard"><h3>🔔 Phone notifications</h3><p class="note">Whose device is this? Grown-ups get a pop-up when a child finishes a step, asks for something, or sends a message. A child's iPad gets their reminders and family chat.</p>
+ <div class="seg sm" id="dkseg" style="margin:6px 0">${[['','🧑 Grown-up'],['g4',S.kids.g4.name],['g1',S.kids.g1.name]].map(([v,l])=>`<button data-dk="${v}" class="${devKid()===v?'on':''}">${esc(l)}</button>`).join('')}</div>${body}</div>`}
+async function bindNotify(){const P=window.QN&&window.QN.push;document.querySelectorAll('[data-dk]').forEach(b=>b.onclick=async()=>{try{localStorage.setItem('qnDevKid',b.dataset.dk)}catch(e){}document.querySelectorAll('[data-dk]').forEach(x=>x.classList.toggle('on',x===b));try{if(P&&await P.status())await P.enable(null,b.dataset.dk)}catch(e){}const mm=$('#ntm');if(mm)mm.textContent='Saved: this is '+(b.dataset.dk?S.kids[b.dataset.dk].name+'’s iPad.':'a grown-up’s device.')});if(!P||!$('#ntst'))return;const st=$('#ntst'),m=$('#ntm');
  const show=on=>{if(!$('#ntst'))return;st.innerHTML=on?'✅ <b>On</b> for this device.':'Off for this device.';$('#nton').style.display=on?'none':'';$('#ntoff').style.display=on?'':'none';$('#nttest').style.display=on?'':'none'};
  show(await P.status());
- $('#nton').onclick=async()=>{m.textContent='Asking this device for permission…';try{await P.enable((WHO||'Parent')+' · '+(/iPhone|iPad/.test(navigator.userAgent)?'iPhone/iPad':/Android/.test(navigator.userAgent)?'Android':'computer'));logChange('all','Turned on phone notifications on a device');save();m.textContent='Done! Tap “Send a test” to check.';show(true)}catch(e){m.textContent=/denied/.test(e.message||'')?'Permission was not given. Allow notifications for QuestNest in the browser settings, then try again.':'Could not turn on notifications. Check the internet and try again.'}};
+ $('#nton').onclick=async()=>{m.textContent='Asking this device for permission…';try{await P.enable((devKid()?S.kids[devKid()].name:(WHO||'Parent'))+' · '+(/iPhone|iPad/.test(navigator.userAgent)?'iPhone/iPad':/Android/.test(navigator.userAgent)?'Android':'computer'));logChange('all','Turned on phone notifications on a device');save();m.textContent='Done! Tap “Send a test” to check.';show(true)}catch(e){m.textContent=/denied/.test(e.message||'')?'Permission was not given. Allow notifications for QuestNest in the browser settings, then try again.':'Could not turn on notifications. Check the internet and try again.'}};
  $('#ntoff').onclick=async()=>{await P.disable();m.textContent='Turned off.';show(false)};
  $('#nttest').onclick=async()=>{m.textContent='Sending…';try{const r=await P.test();m.textContent=r&&r.sent?`Sent to ${r.sent} device${r.sent>1?'s':''}. It should pop up in a few seconds.`:'Sent, but no device received it. Turn notifications off and on again.'}catch(e){m.textContent='Could not send right now.'}}}
 /* ---------- optional kid PINs: number (older kids) or 3 pictures (younger kids) ---------- */
@@ -1848,12 +1886,12 @@ function bindKidPin(){if(!$('#kpcard'))return;
  document.querySelectorAll('[data-kpo]').forEach(b=>b.onclick=()=>{const [k,v]=b.dataset.kpo.split(':'),P=kidPin(k);if(v==='1'&&!P.code){setKidPin(k,P.type,parent);return}S.kidPin=S.kidPin||{};S.kidPin[k]=Object.assign({},P,{on:v==='1'});logChange(k,'Kid PIN turned '+(v==='1'?'on':'off'),WHO);save();parent()});
  document.querySelectorAll('[data-kpt]').forEach(b=>b.onclick=()=>{const [k,t]=b.dataset.kpt.split(':');setKidPin(k,t,parent)});
  document.querySelectorAll('[data-kps]').forEach(b=>b.onclick=()=>{const k=b.dataset.kps;setKidPin(k,kidPin(k).type,parent)})}
-function settingsTab(){ensureRoles();if(!isAdmin())return accountCard()+notifyCard()+voiceCard()+adminOnly('change settings, grown-ups, screen-time rules, holidays or restore backups')+backupCard().replace(/<h3 style="margin-top:14px">Restore[\s\S]*?<p class="note" id="bkrmsg"><\/p>/,'');return accountCard()+notifyCard()+voiceCard()+kidPinCard()+backupCard()+gameSettingsCard()+holidaySettingsCard()+`<div class="card prog"><h3>Sync between devices</h3><p class="gr">Status: <b>${syncLabel()}</b></p><p class="note">Everything, chores, penalties, rewards, progress and school practice, is shared between every device signed in to your family. To add your partner, use “Invite another parent” in the Account section above.</p></div>
+function settingsTab(){ensureRoles();if(!isAdmin())return accountCard()+notifyCard()+voiceCard()+adminOnly('change settings, grown-ups, screen-time rules, holidays or restore backups')+backupCard().replace(/<h3 style="margin-top:14px">Restore[\s\S]*?<p class="note" id="bkrmsg"><\/p>/,'');return accountCard()+notifyCard()+remindCard()+voiceCard()+kidPinCard()+backupCard()+gameSettingsCard()+holidaySettingsCard()+`<div class="card prog"><h3>Sync between devices</h3><p class="gr">Status: <b>${syncLabel()}</b></p><p class="note">Everything, chores, penalties, rewards, progress and school practice, is shared between every device signed in to your family. To add your partner, use “Invite another parent” in the Account section above.</p></div>
  <div class="card prog"><h3>Grown-ups</h3><p class="note">Each grown-up has their own PIN, so the app records who checked chores, gave a penalty, excused a day or changed a goal.</p>
  ${S.parents.map((p,i)=>`<div class="rw"><input class="tin" id="pn_${i}" value="${esc(p.name)}" maxlength="16" style="flex:1;margin:0"><button class="btn ghost" data-pp="${i}">Change PIN</button><button class="btn ghost" data-role="${i}" title="Tap to change">${p.role==='admin'?'👑 Admin':'👤 Parent'}</button>${S.parents.length>1?`<button class="btn ghost" data-pr="${i}">Remove</button>`:''}</div>`).join('')}
  <div class="row" style="justify-content:flex-start"><button class="btn" id="pns">Save names</button>${S.parents.length<4?'<button class="btn ghost" id="padd">Add a grown-up</button>':''}</div><p class="note" id="pm"></p></div>
  <div class="card prog"><h3>Children's names</h3><form id="nf">${['g4','g1'].map(k=>`<label class="field"><span>Grade ${S.kids[k].grade} child</span><input id="n_${k}" value="${esc(S.kids[k].name)}" maxlength="16"></label>`).join('')}<button class="btn">Save names</button></form></div>
- <div class="card prog"><h3>House rules shown to the kids</h3><p class="note">After school: bath → fruit → homework (each confirmed with a grown-up's PIN) → all of today\'s learning quests → one hour outside. No TV Monday–Friday; TV opens Friday 6 pm to Sunday 6 pm.</p>
+ <div class="card prog"><h3>House rules shown to the kids</h3><p class="note">After school: bath → fruit → homework (each confirmed with a grown-up's PIN) → all of today\'s learning quests → one hour outside → before bed: brush teeth (and a night shower if switched on). No TV Monday–Friday; TV opens Friday 6 pm to Sunday 6 pm.</p>
  <p class="note">${SY.db?'Changes sync to your other devices automatically.':'Right now everything is saved on this device only.'}</p><div class="row" style="justify-content:flex-start"><button class="btn ghost" id="rt">Reset today's path</button><button class="btn ghost" id="ra" style="color:var(--bad)">Reset all progress</button></div><p class="note" id="rm"></p></div>`}
 home();
 window.QNOpenRequests=()=>{if(document.querySelector('.ov'))return;askPin('Parent corner',()=>{PC.tab='requests';parent()})};

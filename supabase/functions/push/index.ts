@@ -3,7 +3,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 // QuestNest phone notifications (Web Push).
-// actions: key (public VAPID key), sub / unsub (this device), send (notify the family's other devices).
+// actions: key (public VAPID key), sub / unsub (this device), send (notify the family's other devices),
+// remind (called every 15 minutes by the database scheduler with a secret: sends each child's "still to do" reminder).
 // VAPID keys are generated on first use and kept in app_secrets (service role only).
 const HOURLY_LIMIT = 80;
 const cors = {
@@ -48,6 +49,8 @@ Deno.serve(async (req) => {
   try {
     if (action === "key") return json({ key: (await server()).publicKey });
 
+    if (action === "remind") return json(await remind(String(b.secret ?? "")));
+
     const fid = String(b.family_id ?? "");
     const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: who } = await userClient.auth.getUser(); // verifies the caller's sign-in token
@@ -57,7 +60,7 @@ Deno.serve(async (req) => {
     if (action === "sub") {
       const s = b.sub ?? {};
       if (typeof s.endpoint !== "string" || !/^https:\/\//.test(s.endpoint) || !s.keys?.p256dh || !s.keys?.auth) return json({ error: "bad_sub" }, 400);
-      const { error } = await admin.from("push_subs").upsert({ endpoint: s.endpoint, family_id: fid, user_id: who.user.id, device: String(b.device ?? "").slice(0, 40), label: String(b.label ?? "").slice(0, 40), p256dh: s.keys.p256dh, auth: s.keys.auth });
+      const { error } = await admin.from("push_subs").upsert({ endpoint: s.endpoint, family_id: fid, user_id: who.user.id, device: String(b.device ?? "").slice(0, 40), label: String(b.label ?? "").slice(0, 40), kid: /^(g4|g1)$/.test(String(b.kid ?? "")) ? String(b.kid) : "", tz: String(b.tz ?? "").slice(0, 60), p256dh: s.keys.p256dh, auth: s.keys.auth });
       if (error) return json({ error: "db" }, 500);
       return json({ ok: true });
     }
@@ -70,9 +73,10 @@ Deno.serve(async (req) => {
       const { count } = await admin.from("push_log").select("*", { count: "exact", head: true }).eq("family_id", fid).gte("at", since);
       if ((count ?? 0) >= HOURLY_LIMIT) return json({ error: "rate_limited" }, 429);
       await admin.from("push_log").insert({ family_id: fid });
-      const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth,device").eq("family_id", fid);
-      const targets = (subs ?? []).filter((s: any) => s.device !== String(b.device ?? ""));
-      const msg = JSON.stringify({ title: String(b.title ?? "QuestNest").slice(0, 80), body: String(b.body ?? "").slice(0, 160), tag: String(b.tag ?? "qn").slice(0, 40), url: "/?open=requests" });
+      const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth,device,kid").eq("family_id", fid);
+      const to = String(b.to ?? "parents");
+      const targets = (subs ?? []).filter((s: any) => s.device !== String(b.device ?? "") && (to === "all" || !s.kid));
+      const msg = JSON.stringify({ title: String(b.title ?? "QuestNest").slice(0, 80), body: String(b.body ?? "").slice(0, 160), tag: String(b.tag ?? "qn").slice(0, 40), url: to === "all" ? "/" : "/?open=requests" });
       const { appServer } = await server();
       let sent = 0;
       await Promise.all(targets.map(async (s: any) => {
@@ -98,3 +102,66 @@ Deno.serve(async (req) => {
     return json({ error: "server" }, 500);
   }
 });
+
+
+// ---------- reminders ----------
+const DEF = { on: true, kids: true, parents: true, times: ["16:30", "18:30", "20:00"] };
+const mins = (t: string) => { const m = /^(\d{2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : -1; };
+function localNow(tz: string) {
+  let z = tz || "America/Chicago";
+  try { new Intl.DateTimeFormat("en-CA", { timeZone: z }); } catch { z = "America/Chicago"; }
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: z, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
+}
+const parse = (v: any) => { try { return typeof v === "string" ? JSON.parse(v) : null; } catch { return null; } };
+async function remind(secret: string) {
+  const { data: sec } = await admin.from("app_secrets").select("value").eq("name", "cron").maybeSingle();
+  if (!secret || !sec?.value?.s || secret !== sec.value.s) return { error: "not_granted" };
+  const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth,family_id,kid,tz");
+  const fams = [...new Set((subs ?? []).map((s: any) => s.family_id))];
+  if (!fams.length) return { ok: true, sent: 0 };
+  const { data: docs } = await admin.from("docs").select("family_id,id,body").in("family_id", fams).in("id", ["k~todo", "k~remind", "k~kids"]);
+  const F: Record<string, any> = {};
+  for (const d of docs ?? []) (F[d.family_id] ??= {})[d.id] = parse((d as any).body?.v);
+  const { appServer } = await server();
+  let sent = 0;
+  for (const s of subs ?? []) {
+    const f = F[s.family_id] ?? {}, cfg = Object.assign({}, DEF, f["k~remind"] ?? {});
+    if (!cfg.on) continue;
+    const times = (Array.isArray(cfg.times) ? cfg.times : DEF.times).filter((t: string) => mins(t) >= 0).sort();
+    const now = localNow(s.tz);
+    const idx = times.findIndex((t: string) => now.min >= mins(t) && now.min < mins(t) + 20);
+    if (idx < 0) continue;
+    const last = idx === times.length - 1, todo = f["k~todo"] ?? {}, kids = f["k~kids"] ?? {};
+    const nm = (k: string) => String(kids?.[k]?.name ?? (k === "g4" ? "Big Bro" : "Little Sis"));
+    let title = "", body = "";
+    if (s.kid) {
+      if (!cfg.kids) continue;
+      const t = todo[s.kid];
+      if (!t || t.date !== now.date) { if (idx !== 0) continue; title = `⏰ Hi ${nm(s.kid)}!`; body = "Open QuestNest to see today's list."; }
+      else {
+        if (t.off) continue;
+        const items = [...(t.items ?? []), ...(last ? (t.bed ?? []) : [])];
+        if (!items.length) continue;
+        title = `⏰ ${nm(s.kid)}, still to do today`; body = items.join(", ");
+      }
+    } else {
+      if (!last || !cfg.parents) continue;
+      const lines: string[] = [];
+      for (const k of ["g4", "g1"]) { const t = todo[k]; if (!t || t.date !== now.date || t.off) continue; const items = [...(t.items ?? []), ...(t.bed ?? [])]; lines.push(items.length ? `${nm(k)}: ${items.length} left (${items.join(", ")})` : `${nm(k)}: all done ✅`); }
+      if (!lines.length) continue;
+      title = "📋 Today's check-in"; body = lines.join(" · ");
+    }
+    const { error } = await admin.from("remind_log").insert({ endpoint: s.endpoint, day: now.date, slot: times[idx] });
+    if (error) continue; // already sent for this time today
+    try {
+      await appServer.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }).pushTextMessage(JSON.stringify({ title: title.slice(0, 80), body: body.slice(0, 170), tag: "remind-" + (s.kid || "p"), url: "/" }), { ttl: 1800, urgency: "normal" });
+      sent++;
+    } catch (e: any) {
+      const st = e?.response?.status;
+      if (st === 404 || st === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
+    }
+  }
+  await admin.from("remind_log").delete().lt("at", new Date(Date.now() - 3 * 86400_000).toISOString());
+  return { ok: true, sent };
+}
