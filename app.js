@@ -892,7 +892,8 @@ const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const cutMin=()=>hm(closeFor());
 function gameRec(k){const D=day(k);D.game=D.game||{used:0,bought:0,cont:0,last:0,breakUntil:0};return D.game}
 const schoolDay=(ds=today())=>{const w=dsDate(ds).getDay();return w>=1&&w<=5&&!publicHoliday(ds)};
-function ensureQuestChore(){if(S.qdAdded)return;for(const k of ['g4','g1']){if(!S.chores[k].some(c=>c.id==='qd')){cfgHist(k);S.chores[k].push({id:'qd',name:'Finish my daily quests'});const H=S.cfgHist[k],last=H[H.length-1],e2={from:today(),n:S.chores[k].length,pct:last.pct,gold:last.gold};if(last.from===today())H[H.length-1]=e2;else H.push(e2);logChange(k,'Added auto chore: Finish my daily quests','App')}}S.qdAdded=true;save()}
+function fixTeethChore(){if(S.teethFix)return;S.teethFix=true;for(const k of ['g4','g1'])for(const c of (S.chores&&S.chores[k])||[])if(/^brush teeth morning and night$/i.test(c.name)){c.name='Brush teeth in the morning';setTimeout(save,0)}}
+function ensureQuestChore(){fixTeethChore();if(S.qdAdded)return;for(const k of ['g4','g1']){if(!S.chores[k].some(c=>c.id==='qd')){cfgHist(k);S.chores[k].push({id:'qd',name:'Finish my daily quests'});const H=S.cfgHist[k],last=H[H.length-1],e2={from:today(),n:S.chores[k].length,pct:last.pct,gold:last.gold};if(last.from===today())H[H.length-1]=e2;else H.push(e2);logChange(k,'Added auto chore: Finish my daily quests','App')}}S.qdAdded=true;save()}
 function autoQuestChore(k){if(!S.chores[k].some(c=>c.id==='qd')||!questsDone(k))return;const t=today(),L=((S.choreLog[t]=S.choreLog[t]||{})[k]=S.choreLog[t][k]||[]);if(!L.includes('qd')){L.push('qd');save()}}
 function todoFor(k){const t=today(),D=(S.days[t]||{})[k]||{done:[],q:{}},done=D.done||[],q=D.q||{};
  if(excusedOn(k,t))return{date:t,off:true,items:[],bed:[]};const items=[];
@@ -901,7 +902,7 @@ function todoFor(k){const t=today(),D=(S.days[t]||{})[k]||{done:[],q:{}},done=D.
  const cl=((S.choreLog[t]||{})[k])||[];for(const c of (S.chores[k]||[]))if(c.id!=='qd'&&!cl.includes(c.id))items.push(c.name);
  const bed=bedSteps(k).filter(b=>!done.includes(b[0])).map(b=>b[1]);return{date:t,items,bed}}
 function updateTodo(){if(!S.kids||!S.days)return;const o={};for(const k of ['g4','g1'])if(S.kids[k])o[k]=todoFor(k);if(JSON.stringify(o)!==JSON.stringify(S.todo||null))S.todo=o}
-const REM_DEF={on:true,kids:true,parents:true,times:['16:30','18:30','20:00']};
+const REM_DEF={on:true,kids:true,parents:true,teethFirst:true,times:['16:30','18:30','20:00']};
 const remCfg=()=>Object.assign({},REM_DEF,S.remind||{});
 function questProg(k){const D=day(k),q=SUBJ[k].filter(x=>x[0]!=='facts');return[q.filter(([id])=>(D.q[id]||0)>=QN(id,k)).length,q.length]}
 function questsDone(k){const D=day(k);return SUBJ[k].filter(x=>x[0]!=='facts').every(([id])=>(D.q[id]||0)>=QN(id,k))}
@@ -1027,7 +1028,10 @@ const STORY={
  lesson:[['💗','being kind'],['✅','telling the truth'],['💪','never giving up'],['🤲','sharing'],['🦁','being brave'],['🙏','saying sorry'],['🌈','it\'s okay to be different'],['👂','listening to grown-ups'],['🤝','teamwork']]};
 const STEPS_S=[['hero','Who is the hero?',1],['color','What color is their hair or fur?',1],['wear','What do they wear?',2],['size','How big are they?',1],['trait','What are they like?',2],['friends','Who else is in the story?',2],['place','Where does it happen?',1],['plot','What happens?',1],['ending','How does it end?',1],['lesson','What should we learn?',1],['length','How long should the story be?',1]];
 let SW=null;
-function storyWizard(k,mode){if(mode==='book'){if(!zoneState(k).open){zoneScreen(k);return}startPlay(k,'book',()=>zoneScreen(k))}else stopPlay();
+function storyWizard(k,mode,force){if(mode==='bedtime'&&!force&&remCfg().teethFirst&&!day(k).done.includes('teeth')){say('Teeth first! Brush your teeth, then the bedtime story opens.');
+  const ov=overlay(`<h3>🪥 Teeth first!</h3><p class="gr">Brush your teeth and tap 🪥 in <b>Before bed</b>. When a grown-up says yes, the bedtime story opens.</p><div class="row"><button class="btn" id="tfok">OK</button></div><button class="linkb" id="tfgo" style="margin-top:8px">Grown-up: start the story anyway</button>`);
+  ov.querySelector('#tfok').onclick=()=>{ov.remove();kidScreen(k)};ov.querySelector('#tfgo').onclick=()=>{ov.remove();storyWizard(k,mode,true)};return}
+ if(mode==='book'){if(!zoneState(k).open){zoneScreen(k);return}startPlay(k,'book',()=>zoneScreen(k))}else stopPlay();
  SW={k,mode,i:0,ch:{},name:'',busy:false};drawWizard()}
 function drawWizard(){VIEW=null;const W=SW,k=W.k;const [key,qn,max]=STEPS_S[W.i]||[];const bed=W.mode==='bedtime';
  if(W.i>=STEPS_S.length){drawStoryReview();return}
@@ -1840,6 +1844,7 @@ function remindCard(){const c=remCfg(),seg=(id,on)=>`<div class="seg sm"><button
  <p class="note">At these times, each child's iPad gets a reminder of what they still haven't done today (after-school steps, quests, chores). The last one also lists Before bed. Nothing is sent once everything is done. Turn on 🔔 notifications on each child's iPad and choose whose iPad it is.</p>
  <div class="lvrow"><b>Remind the kids</b>${seg('kids',c.kids)}</div>
  <div class="lvrow"><b>Evening summary to grown-ups</b>${seg('parents',c.parents)}</div>
+ <div class="lvrow"><b>Bedtime story only after 🪥 teeth</b>${seg('teethFirst',c.teethFirst)}</div>
  <div class="row" style="justify-content:flex-start;gap:6px;margin:6px 0">${c.times.map((t,i)=>`<label class="note">${i===c.times.length-1?'Last':'Time '+(i+1)}<br><input type="time" data-rt="${i}" value="${esc(t)}" style="font-size:16px"></label>`).join('')}</div>
  <h3 style="margin-top:12px">🌙 Before bed</h3><p class="note">Opens after Play outside, or at ${fmtMin(BEDAT)}. 🪥 Brush teeth for everyone. Night shower:</p>
  ${['g4','g1'].map(k=>`<div class="lvrow"><b>🚿 ${esc(S.kids[k].name)}</b>${seg('sh_'+k,bedShower(k))}</div>`).join('')}
