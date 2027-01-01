@@ -118,6 +118,11 @@ const SCI4=[
 ['A hawk that hunts mice is a…','Predator',['Producer','Plant','Prey'],'Predators hunt other animals, called prey.']];
 
 /* ---------- question builders ---------- */
+// Read the answer choices aloud in the same shuffled order as the buttons (the question text was built with the right answer first)
+function spokenQ(q){let t=String(q.sayQ||q.say||q.prompt||'');const O=(q.type==='mc'||q.options)&&q.options;if(!O||O.length<2)return t;
+ const pos=O.map(o=>t.lastIndexOf(String(o)));if(pos.some(x=>x<0))return t;const first=Math.min(...pos);let tail=t.slice(first);
+ for(const o of O)tail=tail.replace(String(o),'');if(tail.replace(/\bor\b/g,'').replace(/[\s,.;:!?·]/g,'').length)return t;
+ return t.slice(0,first).trimEnd()+' '+(O.length===2?O.join(' or '):O.join(', '))}
 function mc(o){o.type='mc';const w=[...new Set(o.wrong.map(String))].filter(x=>x!==String(o.answer)).slice(0,3);o.options=shuffle([String(o.answer),...w]);return o}
 function numWrong(a,spread){const c=new Set();const cand=shuffle([a+1,a-1,a+2,a-2,a+10,a-10,a+spread,a-spread,a+3,a+5]);for(const x of cand){if(x>=0&&x!==a)c.add(x);if(c.size===3)break}return[...c].map(String)}
 const bank=(b,o={})=>{const [q,a,w,ex]=pick(b);return mc({prompt:q,say:q+' '+[a,...w].join(', '),answer:a,wrong:w,explain:ex,long:o.long})};
@@ -768,8 +773,8 @@ function showQ(){const q=R.qs[R.i];R.tries=0;R.locked=false;
  $('#app').innerHTML=head()+`<div class="q">${q.noPrompt?'':`<div class="prompt">${esc(q.prompt)}</div>`}
  <button class="speak" id="spk">🔊 Hear it</button>
  <div class="vis">${q.type==='trace'?'':(q.visual||'')}</div>${body}<div class="fb" id="fb"></div><div id="nx"></div></div>`;
- $('#quit').onclick=()=>kidScreen(kid);$('#spk').onclick=()=>say(q.sayQ||q.say);
- if(VP.readQ!==false||kid==='g1'||q.type==='type')say(q.sayQ||q.say);
+ $('#quit').onclick=()=>kidScreen(kid);$('#spk').onclick=()=>say(spokenQ(q));
+ if(VP.readQ!==false||kid==='g1'||q.type==='type')say(spokenQ(q));
  if(q.type==='mc')document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>check(b.dataset.v,b));
  if(q.type==='tiles'){let built=[];const upd=()=>{document.querySelectorAll('.slot').forEach((s,i)=>s.textContent=built[i]?q.tiles[built[i]]:'');document.querySelectorAll('.lt').forEach(b=>b.disabled=built.includes(b.dataset.i)||R.locked)};
   document.querySelectorAll('.lt').forEach(b=>b.onclick=()=>{if(R.locked)return;built.push(b.dataset.i);say(q.tiles[b.dataset.i]);upd();if(built.length===q.answer.length){const w=built.map(i=>q.tiles[i]).join('');const ok=check(w);if(!ok){setTimeout(()=>{built=[];upd()},700)}}});
@@ -1145,11 +1150,11 @@ function gameQ(q,title,cb){const ov=document.createElement('div');ov.className='
  const draw=(fb,done)=>{ov.innerHTML=`<div class="card" role="dialog"><p class="note" style="margin:0">${esc(title)}</p>${q.visual?`<div class="vis">${q.visual}</div>`:''}<h3 style="margin:8px 0">${esc(q.prompt)}</h3>
   <div class="opts ${q.long?'long':''} ${q.pics?'pics':''}">${q.options.map(o=>`<button class="opt" data-v="${esc(o)}" ${done?'disabled':''}>${optHtml(o)}</button>`).join('')}</div><p class="fb ${fb&&fb.ok?'ok':'no'}">${fb?esc(fb.t):''}</p>${done?`<div class="row"><button class="btn" id="gqok">${done==='y'?'Yay! ▶':'OK'}</button></div>`:'<div class="row"><button class="speak" id="gqs">🔊 Hear it</button></div>'}</div>`;
   if(done){ov.querySelector('#gqok').onclick=()=>{ov.remove();cb(done==='y')};return}
-  ov.querySelector('#gqs').onclick=()=>say(q.say||q.prompt);
+  ov.querySelector('#gqs').onclick=()=>say(spokenQ(q));
   ov.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const ok=b.dataset.v===String(q.answer);tries++;const st=S.stats[k].island=S.stats[k].island||{right:0,tried:0};st.tried++;
    if(ok){st.right++;save();beep(1100);say(pick(PRAISE));draw({ok:true,t:pick(PRAISE)+(q.explain?' '+q.explain:'')},'y')}
    else{save();say('The answer is '+q.answer);draw({ok:false,t:'The answer is '+q.answer+'. '+(q.explain||'')},'n')}})};
- document.body.appendChild(ov);draw();if(g1)say(q.say||q.prompt)}
+ document.body.appendChild(ov);draw();if(g1)say(spokenQ(q))}
 function gameLearn(card,qq,cb){const ov=document.createElement('div');ov.className='ov gq';const text=`${card.t}. ${card.p.join('. ')}.`;
  ov.innerHTML=`<div class="card learn" role="dialog" style="margin:0"><div class="le" style="font-size:64px">${card.e}</div><h2>${esc(card.t)}</h2><ul class="pts">${card.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="row"><button class="speak" id="gls">🔊 Hear it</button><button class="btn" id="glg">Answer the captain ▶</button></div></div>`;
  document.body.appendChild(ov);say(text);ov.querySelector('#gls').onclick=()=>say(text);
